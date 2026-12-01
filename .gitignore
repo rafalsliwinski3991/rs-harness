@@ -1,0 +1,12 @@
+.claude/settings.local.json
+.claude/worktrees/
+.opencode/node_modules/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+docs/brainstorming/
+docs/plans/
+docs/harness_logs/*
+!docs/harness_logs/TEMPLATE.md
