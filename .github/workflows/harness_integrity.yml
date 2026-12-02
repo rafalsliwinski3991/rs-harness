@@ -56,7 +56,12 @@ jobs:
       # start drifting: fail here rather than silently on the harnesses.
       - name: Guidance pointers still name CLAUDE.md
         run: |
+          # A symlink to CLAUDE.md cannot drift; grep would follow it and
+          # search CLAUDE.md for its own name, so check the link target.
           for f in AGENTS.md .github/copilot-instructions.md; do
+            if [ -L "$f" ]; then
+              [ "$(realpath "$f")" = "$(realpath CLAUDE.md)" ] && continue
+            fi
             grep -q "CLAUDE.md" "$f" || {
               echo "$f no longer points at CLAUDE.md; the copy would drift" >&2
               exit 1

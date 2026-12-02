@@ -10,3 +10,4 @@ docs/brainstorming/
 docs/plans/
 docs/harness_logs/*
 !docs/harness_logs/TEMPLATE.md
+tmp/*
