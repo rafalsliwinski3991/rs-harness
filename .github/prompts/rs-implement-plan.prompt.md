@@ -156,7 +156,8 @@ source files, and give three verdicts:
   the current code or the diff does something the plan never asked for; a `HALT` is also a `FAIL`.
 - **Quality** — `PASS` or `FAIL`. `Important`: wrong behavior, a missed requirement, a test that cannot
   fail, an assertion on a fake, or an expected value computed by the code under test. `Minor`: polish.
-- **Gate** — `PASS` only if the ledger entry holds a real gate command and output tail.
+- **Gate** — `PASS` only if the ledger entry holds a real gate command and output tail. When the
+  project has `scripts/check_conventions.py`, that script's passing output must be there too.
 
 Then:
 
@@ -309,6 +310,8 @@ found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable re
 
 - You are the only writer; every review pass is read-only, and you apply the fixes.
 - Mark a commit done only on a gate you actually ran.
+- When the project has `scripts/check_conventions.py`, every unit's gate also runs
+  `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
 - Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.

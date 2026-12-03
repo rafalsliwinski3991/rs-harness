@@ -202,3 +202,4 @@ Print, per plan: path, tier, units completed, audit results, any `HALT`, residua
 - The brief file is the unit's requirements. The task prompt points at it.
 - Where the plan and the code disagree, the code wins. Record the disagreement. If the unit then cannot be implemented as written, `HALT` and ask.
 - Reviewer agents have `edit: deny`. If you ask one to change a file, the tool will fail.
+- When the project has `scripts/check_conventions.py`, every unit's gate also runs `python3 scripts/check_conventions.py`.

@@ -323,6 +323,8 @@ findings you did **not** act on, the PR URLs with their sources (or "no PRs open
 - Reviewers must be told to message their findings. An idle notification tells you a teammate
   stopped; it does not carry its output.
 - Mark a commit done only on a gate you actually ran.
+- When the project has `scripts/check_conventions.py`, every unit's gate also runs
+  `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
 - Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.
