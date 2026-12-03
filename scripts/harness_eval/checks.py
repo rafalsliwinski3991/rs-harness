@@ -23,7 +23,9 @@ TIER_RE = re.compile(
     r"\btier\b\W{0,5}(lightweight|standard|full)\b|\b(lightweight|standard|full)\s+(?:plan|tier)\b",
     re.IGNORECASE,
 )
-UNIT_RE = re.compile(r"^#{2,4} .*\b(?:unit|commit|task) ?\d+", re.IGNORECASE | re.MULTILINE)
+UNIT_RE = re.compile(
+    r"^#{2,4} .*\b(?:unit|commit|task) ?\d+", re.IGNORECASE | re.MULTILINE
+)
 TIER_LINES = 40
 GROUNDED_MIN = 0.9
 MAX_SCORE = 4
@@ -56,7 +58,8 @@ def plan_checks(text: str, files: list[str]) -> PlanChecks:
             new.update(paths)
     new_names = {posixpath.basename(p) for p in new}
     unresolved = sorted(
-        p for p in cited
+        p
+        for p in cited
         if p not in new
         and not ("/" not in p and p in new_names)
         and not p.startswith("docs/")  # gitignored plans, brainstorms, logs

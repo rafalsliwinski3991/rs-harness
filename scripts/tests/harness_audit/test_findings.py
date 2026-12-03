@@ -19,8 +19,22 @@ def test_load_returns_sorted_findings(tmp_path):
                 "subtype": "success",
                 "structured_output": {
                     "findings": [
-                        {"kind": 5, "file": "b.md", "line": 3, "quote": "one", "problem": "p", "fix": "f"},
-                        {"kind": 2, "file": "a.md", "line": 9, "quote": "two", "problem": "p", "fix": "f"},
+                        {
+                            "kind": 5,
+                            "file": "b.md",
+                            "line": 3,
+                            "quote": "one",
+                            "problem": "p",
+                            "fix": "f",
+                        },
+                        {
+                            "kind": 2,
+                            "file": "a.md",
+                            "line": 9,
+                            "quote": "two",
+                            "problem": "p",
+                            "fix": "f",
+                        },
                     ]
                 },
             }
@@ -36,7 +50,9 @@ def test_load_returns_sorted_findings(tmp_path):
 def test_an_empty_list_is_valid(tmp_path):
     # Arrange
     raw = tmp_path / "raw.json"
-    raw.write_text(json.dumps({"subtype": "success", "structured_output": {"findings": []}}))
+    raw.write_text(
+        json.dumps({"subtype": "success", "structured_output": {"findings": []}})
+    )
     # Act
     loaded = findings.load(raw)
     # Assert
@@ -46,7 +62,12 @@ def test_an_empty_list_is_valid(tmp_path):
 @pytest.mark.parametrize(
     "raw_text",
     [
-        json.dumps({"subtype": "error_max_structured_output_retries", "structured_output": {"findings": []}}),
+        json.dumps(
+            {
+                "subtype": "error_max_structured_output_retries",
+                "structured_output": {"findings": []},
+            }
+        ),
         json.dumps({"subtype": "success"}),
         json.dumps({"subtype": "success", "structured_output": {"no_findings": 1}}),
         "not json at all",
@@ -85,7 +106,14 @@ def test_a_top_level_json_list_raises(tmp_path):
 
 
 def _finding(**overrides):
-    return {"kind": 2, "file": "a.md", "line": 3, "quote": "q", "problem": "p", "fix": "f"} | overrides
+    return {
+        "kind": 2,
+        "file": "a.md",
+        "line": 3,
+        "quote": "q",
+        "problem": "p",
+        "fix": "f",
+    } | overrides
 
 
 @pytest.mark.parametrize(
@@ -99,7 +127,15 @@ def _finding(**overrides):
         _finding(quote=""),
         _finding(fix="   "),
         {"kind": 2, "file": "a.md", "line": 3, "quote": "q", "problem": "p"},
-        {"kind": 2, "file": "a.md", "line": 3, "quote": "q", "problem": "p", "fix": "f", "extra": 1},
+        {
+            "kind": 2,
+            "file": "a.md",
+            "line": 3,
+            "quote": "q",
+            "problem": "p",
+            "fix": "f",
+            "extra": 1,
+        },
     ],
 )
 def test_bad_findings_raise(item):
@@ -113,7 +149,9 @@ def test_bad_findings_raise(item):
 
 def test_schema_matches_the_code():
     # Arrange
-    schema = json.loads((Path(findings.__file__).parent / "findings.schema.json").read_text())
+    schema = json.loads(
+        (Path(findings.__file__).parent / "findings.schema.json").read_text()
+    )
     item = schema["properties"]["findings"]["items"]
     # Act
     properties = item["properties"]
@@ -156,7 +194,9 @@ def test_verify_keeps_confirmed_findings(tmp_path):
     repo = _init_repo(tmp_path)
     confirmed = [
         Finding(kind=2, file="a.md", line=2, quote="beta", problem="p", fix="f"),
-        Finding(kind=2, file="link/s.md", line=1, quote="skill text", problem="p", fix="f"),
+        Finding(
+            kind=2, file="link/s.md", line=1, quote="skill text", problem="p", fix="f"
+        ),
         Finding(kind=2, file="a.md", line=1, quote="alpha\nbeta", problem="p", fix="f"),
     ]
     # Act
@@ -175,8 +215,14 @@ def test_verify_keeps_confirmed_findings(tmp_path):
         ({"file": "a.md", "line": 1, "quote": "beta"}, "the quote is not on that line"),
         # Only the first line of this quote is in the checkout; a forged second
         # line must drop the finding, not ride on the confirmed first line.
-        ({"file": "a.md", "line": 2, "quote": "beta\nforged text"}, "the quote is not on that line"),
-        ({"file": "a.md", "line": 3, "quote": "gamma\npast the end"}, "the quote is not on that line"),
+        (
+            {"file": "a.md", "line": 2, "quote": "beta\nforged text"},
+            "the quote is not on that line",
+        ),
+        (
+            {"file": "a.md", "line": 3, "quote": "gamma\npast the end"},
+            "the quote is not on that line",
+        ),
     ],
 )
 def test_verify_drops_unconfirmed_findings(tmp_path, spec, reason):
@@ -211,9 +257,23 @@ def test_main_writes_findings_and_fails_loudly(tmp_path):
                 "structured_output": {
                     "findings": [
                         # a.md line 1 quotes "alpha", which the checkout confirms.
-                        {"kind": 2, "file": "a.md", "line": 1, "quote": "alpha", "problem": "p", "fix": "f"},
+                        {
+                            "kind": 2,
+                            "file": "a.md",
+                            "line": 1,
+                            "quote": "alpha",
+                            "problem": "p",
+                            "fix": "f",
+                        },
                         # This quote is not on line 2 ("beta"), so it is dropped.
-                        {"kind": 2, "file": "a.md", "line": 2, "quote": "q", "problem": "p", "fix": "f"},
+                        {
+                            "kind": 2,
+                            "file": "a.md",
+                            "line": 2,
+                            "quote": "q",
+                            "problem": "p",
+                            "fix": "f",
+                        },
                     ]
                 },
             }
@@ -223,15 +283,34 @@ def test_main_writes_findings_and_fails_loudly(tmp_path):
 
     # Act
     result = subprocess.run(
-        [sys.executable, "-m", "harness_audit.findings", "--raw", str(raw),
-         "--repo", str(repo), "--out", str(out)],
-        cwd=str(SCRIPTS_DIR), capture_output=True, text=True, check=False,
+        [
+            sys.executable,
+            "-m",
+            "harness_audit.findings",
+            "--raw",
+            str(raw),
+            "--repo",
+            str(repo),
+            "--out",
+            str(out),
+        ],
+        cwd=str(SCRIPTS_DIR),
+        capture_output=True,
+        text=True,
+        check=False,
     )
     # Assert
     assert result.returncode == 0, result.stderr
     data = json.loads(out.read_text())
     assert data["findings"] == [
-        {"kind": 2, "file": "a.md", "line": 1, "quote": "alpha", "problem": "p", "fix": "f"}
+        {
+            "kind": 2,
+            "file": "a.md",
+            "line": 1,
+            "quote": "alpha",
+            "problem": "p",
+            "fix": "f",
+        }
     ]
     assert len(data["dropped"]) == 1
     assert data["dropped"][0]["reason"] == "the quote is not on that line"
@@ -243,9 +322,21 @@ def test_main_writes_findings_and_fails_loudly(tmp_path):
     absent = tmp_path / "absent.json"
     # Act
     result = subprocess.run(
-        [sys.executable, "-m", "harness_audit.findings", "--raw", str(bad),
-         "--repo", str(repo), "--out", str(absent)],
-        cwd=str(SCRIPTS_DIR), capture_output=True, text=True, check=False,
+        [
+            sys.executable,
+            "-m",
+            "harness_audit.findings",
+            "--raw",
+            str(bad),
+            "--repo",
+            str(repo),
+            "--out",
+            str(absent),
+        ],
+        cwd=str(SCRIPTS_DIR),
+        capture_output=True,
+        text=True,
+        check=False,
     )
     # Assert
     assert result.returncode != 0

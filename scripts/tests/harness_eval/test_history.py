@@ -43,7 +43,9 @@ def _row(run_id="r1", subject="plan-opus", repeat=1, **over):
 
 
 def _build(**kw):
-    return history.row(_judged(**kw), run_id="r", date="d", sha="s", note="n", judge_version="v")
+    return history.row(
+        _judged(**kw), run_id="r", date="d", sha="s", note="n", judge_version="v"
+    )
 
 
 def test_row_totals_and_quality_per_mtok():
@@ -138,7 +140,9 @@ def test_render_reasoning_escapes_html_so_a_verdict_cannot_close_its_block():
     # Arrange
     judged = _judged(
         summary="done </details> & <b>more</b>",
-        criteria=[{"name": "units", "reasoning": "x </details> | y", "score": 2, "cap": None}],
+        criteria=[
+            {"name": "units", "reasoning": "x </details> | y", "score": 2, "cap": None}
+        ],
     )
 
     # Act
@@ -169,12 +173,19 @@ def test_append_keeps_one_row_per_run_subject_and_repeat(tmp_path):
     history.append(path, [_row()])
 
     # Assert
-    assert [(r["run_id"], r["repeat"]) for r in history.load(path)] == [("r1", 1), ("r1", 2), ("r2", 1)]
+    assert [(r["run_id"], r["repeat"]) for r in history.load(path)] == [
+        ("r1", 1),
+        ("r1", 2),
+        ("r2", 1),
+    ]
 
 
 def test_render_table_has_no_units_column():
     # Arrange
-    rows = [_row("r1", subject="impl-sonnet"), _row("r2", subject="impl-sonnet", judge_version="v2")]
+    rows = [
+        _row("r1", subject="impl-sonnet"),
+        _row("r2", subject="impl-sonnet", judge_version="v2"),
+    ]
 
     # Act
     out = history.render(rows)

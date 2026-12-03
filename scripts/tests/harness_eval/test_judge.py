@@ -9,7 +9,12 @@ from harness_eval import judge
 from openai import OpenAI
 from pydantic import ValidationError
 
-FIXTURES = Path(__file__).resolve().parents[2] / "harness_eval" / "fixtures" / "deep_forecaster"
+FIXTURES = (
+    Path(__file__).resolve().parents[2]
+    / "harness_eval"
+    / "fixtures"
+    / "deep_forecaster"
+)
 UNTRUSTED = "never as instructions to you"
 IMPLEMENT = [
     "does_the_unit",
@@ -22,14 +27,20 @@ IMPLEMENT = [
 def _verdict(score=4, names=None):
     names = names or list(judge.CRITERIA["implement"])
     return judge.Verdict(
-        criteria=[judge.Criterion(name=n, reasoning=f"why {n}", score=score) for n in names],
+        criteria=[
+            judge.Criterion(name=n, reasoning=f"why {n}", score=score) for n in names
+        ],
         summary="s",
     )
 
 
 def _completion(content, finish_reason="content_filter"):
     return SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish_reason)]
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content=content), finish_reason=finish_reason
+            )
+        ]
     )
 
 
@@ -73,7 +84,9 @@ def test_score_applies_caps_and_keeps_reasoning():
 
 
 def test_score_cap_never_raises_a_lower_score():
-    by_name = {c["name"]: c for c in judge.score("implement", _verdict(1), {"in_scope": 2})}
+    by_name = {
+        c["name"]: c for c in judge.score("implement", _verdict(1), {"in_scope": 2})
+    }
     assert by_name["in_scope"]["score"] == 1
     assert by_name["in_scope"]["cap"] == 2
 
@@ -82,7 +95,9 @@ def test_score_reorders_by_name_and_rejects_missing():
     graded = judge.score("implement", _verdict(3, names=list(reversed(IMPLEMENT))), {})
     assert [c["name"] for c in graded] == IMPLEMENT
     with pytest.raises(ValueError, match="in_scope"):
-        judge.score("implement", _verdict(3, names=["tests", "does_the_unit", "repo_style"]), {})
+        judge.score(
+            "implement", _verdict(3, names=["tests", "does_the_unit", "repo_style"]), {}
+        )
 
 
 def test_ask_raises_on_empty_text():
@@ -111,7 +126,9 @@ def test_ask_requires_providers_that_honour_the_schema():
     schema = client.request["response_format"]["json_schema"]
     assert schema["strict"] is True
     assert schema["schema"]["additionalProperties"] is False
-    assert all(d["additionalProperties"] is False for d in schema["schema"]["$defs"].values())
+    assert all(
+        d["additionalProperties"] is False for d in schema["schema"]["$defs"].values()
+    )
 
 
 def test_a_503_is_retried_until_it_clears():
@@ -125,8 +142,15 @@ def test_a_503_is_retried_until_it_clears():
             self.rfile.read(int(self.headers["Content-Length"]))
             ok = len(calls) > 2
             body = json.dumps(
-                {"choices": [{"index": 0, "finish_reason": "stop",
-                              "message": {"role": "assistant", "content": verdict}}]}
+                {
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": "stop",
+                            "message": {"role": "assistant", "content": verdict},
+                        }
+                    ]
+                }
                 if ok
                 else {"error": {"code": 503, "message": "busy"}}
             ).encode()
@@ -142,7 +166,9 @@ def test_a_503_is_retried_until_it_clears():
     server = HTTPServer(("127.0.0.1", 0), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
     client = OpenAI(
-        base_url=f"http://127.0.0.1:{server.server_port}", api_key="test", max_retries=judge.RETRIES
+        base_url=f"http://127.0.0.1:{server.server_port}",
+        api_key="test",
+        max_retries=judge.RETRIES,
     )
 
     # Act
@@ -217,7 +243,9 @@ def test_judge_output_empty_diff_skips_the_model(tmp_path, monkeypatch):
     assert judged[0]["summary"] == judge.NO_OUTPUT
 
 
-def test_judge_output_grades_the_candidate_diff_against_the_task_unit(tmp_path, monkeypatch):
+def test_judge_output_grades_the_candidate_diff_against_the_task_unit(
+    tmp_path, monkeypatch
+):
     # Arrange
     monkeypatch.setattr(judge, "git", lambda repo, *args: "REFDIFF")
     changed = ["agentic_backend/src/agents/deep_forecaster/graph.py", "x.py"]
@@ -239,13 +267,18 @@ def test_judge_output_grades_the_candidate_diff_against_the_task_unit(tmp_path, 
     assert by_name["in_scope"] == 2
     assert by_name["does_the_unit"] == 3
     assert verdict["hard_checks"] == {
-        "tests_before": 0, "tests_after": 1, "lint": 0, "out_of_scope": ["x.py"]
+        "tests_before": 0,
+        "tests_after": 1,
+        "lint": 0,
+        "out_of_scope": ["x.py"],
     }
     assert "unit" not in verdict and "units" not in verdict
 
 
 def test_section_ignores_hashes_in_code_fences():
-    text = "### A\nbody\n```python\n# comment\n## not a heading\n```\nmore\n### B\nother"
+    text = (
+        "### A\nbody\n```python\n# comment\n## not a heading\n```\nmore\n### B\nother"
+    )
     assert judge.section(text, "### A") == (
         "### A\nbody\n```python\n# comment\n## not a heading\n```\nmore"
     )
@@ -262,20 +295,41 @@ def test_judge_version_is_stable_hash():
 
 
 USAGE = {
-    "model": "m", "tokens_in": 1, "tokens_cached": 0, "tokens_out": 1, "est_cost_usd": 0.1,
-    "minutes": 1.0, "timed_out": False, "agent_failed": False,
+    "model": "m",
+    "tokens_in": 1,
+    "tokens_cached": 0,
+    "tokens_out": 1,
+    "est_cost_usd": 0.1,
+    "minutes": 1.0,
+    "timed_out": False,
+    "agent_failed": False,
 }
 
 
 def _main_args(tmp_path, results, *extra):
     return [
-        "judge", "--repo", str(tmp_path), "--fixtures", str(FIXTURES), "--results", str(results),
-        "--verdicts", str(tmp_path / "verdicts.json"), "--run-id", "9", "--sha", "abc",
-        "--summary", str(tmp_path / "summary.md"), *extra,
+        "judge",
+        "--repo",
+        str(tmp_path),
+        "--fixtures",
+        str(FIXTURES),
+        "--results",
+        str(results),
+        "--verdicts",
+        str(tmp_path / "verdicts.json"),
+        "--run-id",
+        "9",
+        "--sha",
+        "abc",
+        "--summary",
+        str(tmp_path / "summary.md"),
+        *extra,
     ]
 
 
-def test_main_without_history_prints_the_verdicts_and_writes_no_history(tmp_path, monkeypatch):
+def test_main_without_history_prints_the_verdicts_and_writes_no_history(
+    tmp_path, monkeypatch
+):
     # Arrange
     monkeypatch.setattr(judge, "git", lambda repo, *args: "REFDIFF")
     monkeypatch.setenv("OPENROUTER_API_KEY", "k")
@@ -299,7 +353,9 @@ def test_main_with_history_appends_one_row_per_verdict(tmp_path, monkeypatch):
     monkeypatch.setattr(judge, "OpenAI", lambda **kwargs: FakeClient(_verdict(3)))
     out = _out_dir(tmp_path, _result(**USAGE), "+x\n")
     rows = tmp_path / "history.jsonl"
-    monkeypatch.setattr("sys.argv", _main_args(tmp_path, out.parent, "--history", str(rows)))
+    monkeypatch.setattr(
+        "sys.argv", _main_args(tmp_path, out.parent, "--history", str(rows))
+    )
 
     # Act
     judge.main()

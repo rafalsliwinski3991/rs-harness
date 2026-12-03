@@ -188,7 +188,10 @@ def score(kind: str, verdict: Verdict, caps: dict[str, int]) -> list[dict[str, A
 
 
 def empty(kind: str) -> list[dict[str, Any]]:
-    return [{"name": n, "reasoning": NO_OUTPUT, "score": 1, "cap": None} for n in CRITERIA[kind]]
+    return [
+        {"name": n, "reasoning": NO_OUTPUT, "score": 1, "cap": None}
+        for n in CRITERIA[kind]
+    ]
 
 
 def _criteria_list(kind: str) -> str:
@@ -196,7 +199,11 @@ def _criteria_list(kind: str) -> str:
 
 
 def _graded(
-    client: OpenAI, kind: str, candidate: str, prompt: Callable[[], str], caps: dict[str, int]
+    client: OpenAI,
+    kind: str,
+    candidate: str,
+    prompt: Callable[[], str],
+    caps: dict[str, int],
 ) -> tuple[list[dict[str, Any]], str]:
     """Ask the judge, or score an empty candidate 1 without a call."""
     if not candidate.strip():
@@ -210,14 +217,22 @@ def _overall(graded: list[dict[str, Any]]) -> float:
 
 
 def _judge_plan(
-    client: OpenAI, out_dir: Path, result: dict[str, Any], task: dict[str, Any],
-    repo: Path, fixtures: Path,
+    client: OpenAI,
+    out_dir: Path,
+    result: dict[str, Any],
+    task: dict[str, Any],
+    repo: Path,
+    fixtures: Path,
 ) -> dict[str, Any]:
     candidate = (out_dir / "candidate.md").read_text()
-    files = git(repo, "ls-tree", "-r", "--name-only", task["plan"]["start"]).splitlines()
+    files = git(
+        repo, "ls-tree", "-r", "--name-only", task["plan"]["start"]
+    ).splitlines()
     found = checks.plan_checks(candidate, files)
     graded, summary = _graded(
-        client, "plan", candidate,
+        client,
+        "plan",
+        candidate,
         lambda: PLAN_PROMPT.format(
             criteria=_criteria_list("plan"),
             brainstorm=(fixtures / "brainstorm.md").read_text(),
@@ -226,20 +241,31 @@ def _judge_plan(
         ),
         checks.plan_caps(found),
     )
-    return {**result, "criteria": graded, "summary": summary,
-            "hard_checks": asdict(found), "overall": _overall(graded)}
+    return {
+        **result,
+        "criteria": graded,
+        "summary": summary,
+        "hard_checks": asdict(found),
+        "overall": _overall(graded),
+    }
 
 
 def _judge_implement(
-    client: OpenAI, out_dir: Path, result: dict[str, Any], task: dict[str, Any],
-    repo: Path, fixtures: Path,
+    client: OpenAI,
+    out_dir: Path,
+    result: dict[str, Any],
+    task: dict[str, Any],
+    repo: Path,
+    fixtures: Path,
 ) -> dict[str, Any]:
     (spec,) = task["implement"]["units"].values()
     plan = (fixtures / task["implement"]["fixture"]).read_text()
     candidate = (out_dir / "candidate.diff").read_text()
     changed = result["changed_files"]
     graded, summary = _graded(
-        client, "implement", candidate,
+        client,
+        "implement",
+        candidate,
         lambda: IMPLEMENT_PROMPT.format(
             criteria=_criteria_list("implement"),
             unit="\n\n".join(section(plan, h) for h in spec["sections"]),
@@ -248,9 +274,17 @@ def _judge_implement(
         ),
         checks.implement_caps(changed, spec["files"]),
     )
-    hard = {**(result["checks"] or {}), "out_of_scope": checks.out_of_scope(changed, spec["files"])}
-    return {**result, "criteria": graded, "summary": summary, "hard_checks": hard,
-            "overall": _overall(graded)}
+    hard = {
+        **(result["checks"] or {}),
+        "out_of_scope": checks.out_of_scope(changed, spec["files"]),
+    }
+    return {
+        **result,
+        "criteria": graded,
+        "summary": summary,
+        "hard_checks": hard,
+        "overall": _overall(graded),
+    }
 
 
 def judge_output(
@@ -267,9 +301,13 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--repo", type=Path, required=True)
     p.add_argument("--fixtures", type=Path, required=True)
-    p.add_argument("--results", type=Path, required=True, help="one sub-directory per artifact")
     p.add_argument(
-        "--history", type=Path, help="append the rows here; leave out to print the verdicts only"
+        "--results", type=Path, required=True, help="one sub-directory per artifact"
+    )
+    p.add_argument(
+        "--history",
+        type=Path,
+        help="append the rows here; leave out to print the verdicts only",
     )
     p.add_argument("--verdicts", type=Path, required=True)
     p.add_argument("--run-id", required=True)
@@ -283,9 +321,15 @@ def main() -> None:
     if not outputs:
         raise SystemExit("no agent produced a result")
     client = OpenAI(
-        base_url=OPENROUTER_URL, api_key=os.environ["OPENROUTER_API_KEY"], max_retries=RETRIES
+        base_url=OPENROUTER_URL,
+        api_key=os.environ["OPENROUTER_API_KEY"],
+        max_retries=RETRIES,
     )
-    judged = [j for d in outputs for j in judge_output(client, d, task, args.repo, args.fixtures)]
+    judged = [
+        j
+        for d in outputs
+        for j in judge_output(client, d, task, args.repo, args.fixtures)
+    ]
     args.verdicts.write_text(json.dumps(judged, indent=2))
     summary = history.render_reasoning(judged)
     if args.history:
@@ -293,8 +337,14 @@ def main() -> None:
         history.append(
             args.history,
             [
-                history.row(j, run_id=args.run_id, date=date, sha=args.sha, note=args.note,
-                            judge_version=JUDGE_VERSION)
+                history.row(
+                    j,
+                    run_id=args.run_id,
+                    date=date,
+                    sha=args.sha,
+                    note=args.note,
+                    judge_version=JUDGE_VERSION,
+                )
                 for j in judged
             ],
         )

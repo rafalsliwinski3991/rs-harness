@@ -66,7 +66,9 @@ def load(raw: Path) -> list[Finding]:
         raise AuditFailed("the Claude Code result is not a JSON object")
     output = result.get("structured_output")
     if result.get("subtype") != "success" or not isinstance(output, dict):
-        raise AuditFailed(f"the audit ended without findings (subtype {result.get('subtype')!r})")
+        raise AuditFailed(
+            f"the audit ended without findings (subtype {result.get('subtype')!r})"
+        )
     items = output.get("findings")
     if not isinstance(items, list):
         raise AuditFailed("structured_output has no findings list")
@@ -75,7 +77,10 @@ def load(raw: Path) -> list[Finding]:
 
 def _tracked(repo: Path) -> set[str]:
     out = subprocess.run(
-        ["git", "-C", str(repo), "ls-files", "-z"], check=True, capture_output=True, text=True
+        ["git", "-C", str(repo), "ls-files", "-z"],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     return set(out.split("\0")[:-1])
 
@@ -103,7 +108,9 @@ def problem_with(f: Finding, repo: Path, tracked: set[str]) -> str | None:
     return None
 
 
-def verify(found: list[Finding], repo: Path) -> tuple[list[Finding], list[dict[str, Any]]]:
+def verify(
+    found: list[Finding], repo: Path
+) -> tuple[list[Finding], list[dict[str, Any]]]:
     tracked = _tracked(repo)
     kept, dropped = [], []
     for f in found:
@@ -117,7 +124,9 @@ def verify(found: list[Finding], repo: Path) -> tuple[list[Finding], list[dict[s
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--raw", type=Path, required=True, help="claude --output-format json result")
+    p.add_argument(
+        "--raw", type=Path, required=True, help="claude --output-format json result"
+    )
     p.add_argument("--repo", type=Path, required=True, help="the audited checkout")
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
@@ -125,7 +134,11 @@ def main() -> None:
         kept, dropped = verify(load(args.raw), args.repo)
     except AuditFailed as e:
         raise SystemExit(f"harness audit failed: {e}") from e
-    args.out.write_text(json.dumps({"findings": [asdict(f) for f in kept], "dropped": dropped}, indent=2))
+    args.out.write_text(
+        json.dumps(
+            {"findings": [asdict(f) for f in kept], "dropped": dropped}, indent=2
+        )
+    )
     print(f"{len(kept)} findings, {len(dropped)} dropped")
 
 

@@ -67,7 +67,10 @@ def title(target: str, sha: str, count: int) -> str:
 
 
 def body(found: list[Finding], target: str, sha: str, run_url: str) -> str:
-    lines = [f"Harness audit of {target} at `{sha[:7]}`: {len(found)} findings. [Run]({run_url})", ""]
+    lines = [
+        f"Harness audit of {target} at `{sha[:7]}`: {len(found)} findings. [Run]({run_url})",
+        "",
+    ]
     for kind, heading in KIND_TITLES.items():
         group = [f for f in found if f.kind == kind]
         if not group:
@@ -101,10 +104,14 @@ def clip(text: str) -> str:
     return head + TRUNCATED
 
 
-def decide(open_issues: Iterable[dict[str, Any]], target: str, found: list[Finding]) -> Actions:
+def decide(
+    open_issues: Iterable[dict[str, Any]], target: str, found: list[Finding]
+) -> Actions:
     """Open an issue when there are findings; close every open one for the same target."""
     prefix = f"{TITLE_PREFIX}{target} @ "
-    previous = tuple(sorted(i["number"] for i in open_issues if i["title"].startswith(prefix)))
+    previous = tuple(
+        sorted(i["number"] for i in open_issues if i["title"].startswith(prefix))
+    )
     return Actions(create=bool(found), close=previous)
 
 
@@ -122,7 +129,9 @@ def gh(*args: str, stdin: str | None = None) -> str:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--findings", type=Path, required=True)
-    p.add_argument("--target", required=True, help='"PR #175", or the branch of a manual run')
+    p.add_argument(
+        "--target", required=True, help='"PR #175", or the branch of a manual run'
+    )
     p.add_argument("--sha", required=True)
     p.add_argument("--run-url", required=True)
     p.add_argument("--summary", type=Path, required=True)
@@ -133,17 +142,46 @@ def main() -> None:
     text = body(found, args.target, args.sha, args.run_url)
     # The Summary first: it survives any gh failure below.
     with args.summary.open("a") as f:
-        f.write(f"## Harness audit\n\n{text if found else 'No findings.'}\n{dropped_note(data['dropped'])}")
-    gh("label", "create", LABEL, "--color", LABEL_COLOR, "--description", LABEL_DESCRIPTION, "--force")
+        f.write(
+            f"## Harness audit\n\n{text if found else 'No findings.'}\n{dropped_note(data['dropped'])}"
+        )
+    gh(
+        "label",
+        "create",
+        LABEL,
+        "--color",
+        LABEL_COLOR,
+        "--description",
+        LABEL_DESCRIPTION,
+        "--force",
+    )
     open_issues = json.loads(
-        gh("issue", "list", "--label", LABEL, "--state", "open", "--limit", "200", "--json", "number,title")
+        gh(
+            "issue",
+            "list",
+            "--label",
+            LABEL,
+            "--state",
+            "open",
+            "--limit",
+            "200",
+            "--json",
+            "number,title",
+        )
     )
     actions = decide(open_issues, args.target, found)
     if actions.create:
         # --body-file - keeps a 60,000-byte body out of argv's per-argument limit.
         url = gh(
-            "issue", "create", "--title", title(args.target, args.sha, len(found)),
-            "--label", LABEL, "--body-file", "-", stdin=clip(text),
+            "issue",
+            "create",
+            "--title",
+            title(args.target, args.sha, len(found)),
+            "--label",
+            LABEL,
+            "--body-file",
+            "-",
+            stdin=clip(text),
         ).strip()
         comment = f"Superseded by {url}."
     else:

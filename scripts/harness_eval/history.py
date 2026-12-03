@@ -27,7 +27,13 @@ MEANS = ("overall", "tokens_total", "est_cost_usd", "minutes", "quality_per_mtok
 
 
 def row(
-    judged: dict[str, Any], *, run_id: str, date: str, sha: str, note: str, judge_version: str
+    judged: dict[str, Any],
+    *,
+    run_id: str,
+    date: str,
+    sha: str,
+    note: str,
+    judge_version: str,
 ) -> dict[str, Any]:
     parts = (judged["tokens_in"], judged["tokens_cached"], judged["tokens_out"])
     total = sum(parts) if None not in parts else None
@@ -84,16 +90,18 @@ def runs(rows: list[dict[str, Any]], subject: str) -> list[dict[str, Any]]:
     out = []
     for run_id, group in groupby(mine, key=lambda r: r["run_id"]):
         g = list(group)
-        out.append({
-            "run_id": run_id,
-            "date": g[0]["date"],
-            "note": g[0]["note"],
-            "judge_version": g[0]["judge_version"],
-            "n": len({r["repeat"] for r in g}),
-            "timed_out": any(r["timed_out"] for r in g),
-            "agent_failed": any(r.get("agent_failed") for r in g),
-            **{k: _mean(g, k) for k in MEANS},
-        })
+        out.append(
+            {
+                "run_id": run_id,
+                "date": g[0]["date"],
+                "note": g[0]["note"],
+                "judge_version": g[0]["judge_version"],
+                "n": len({r["repeat"] for r in g}),
+                "timed_out": any(r["timed_out"] for r in g),
+                "agent_failed": any(r.get("agent_failed") for r in g),
+                **{k: _mean(g, k) for k in MEANS},
+            }
+        )
     return out
 
 
@@ -125,16 +133,24 @@ def render_subject(entries: list[dict[str, Any]]) -> str:
     prev: dict[str, Any] | None = None
     for e in entries:
         if prev is not None and e["judge_version"] != prev["judge_version"]:
-            lines.append(f"| | | **judge changed → {e['judge_version']}** | | | | | | |\n")
+            lines.append(
+                f"| | | **judge changed → {e['judge_version']}** | | | | | | |\n"
+            )
             prev = None
         p = prev or {}
         marks = (" ⏱" if e["timed_out"] else "") + (" ✗" if e["agent_failed"] else "")
-        quality = _cell(e["overall"], "{:.2f}") + _delta(e["overall"], p.get("overall"), "{:.2f}", NOISE)
+        quality = _cell(e["overall"], "{:.2f}") + _delta(
+            e["overall"], p.get("overall"), "{:.2f}", NOISE
+        )
         tokens = _cell(_mtok(e["tokens_total"]), "{:.2f}M") + _delta(
             _mtok(e["tokens_total"]), _mtok(p.get("tokens_total")), "{:.2f}M"
         )
-        cost = _cell(e["est_cost_usd"], "${:.2f}") + _delta(e["est_cost_usd"], p.get("est_cost_usd"), "${:.2f}")
-        time = _cell(e["minutes"], "{:.0f}m") + _delta(e["minutes"], p.get("minutes"), "{:.0f}m")
+        cost = _cell(e["est_cost_usd"], "${:.2f}") + _delta(
+            e["est_cost_usd"], p.get("est_cost_usd"), "${:.2f}"
+        )
+        time = _cell(e["minutes"], "{:.0f}m") + _delta(
+            e["minutes"], p.get("minutes"), "{:.0f}m"
+        )
         lines.append(
             f"| {e['run_id']} | {e['date']} | {_escape(e['note'])} | {e['n']} "
             f"| {quality}{marks} | {tokens} | {cost} | {time} | {_cell(e['quality_per_mtok'], '{:.1f}')} |\n"
@@ -158,9 +174,15 @@ def render_reasoning(judged: list[dict[str, Any]]) -> str:
         out.append(
             f"\n<details><summary>{j['subject']} #{j['repeat']} — {j['overall']:.2f}</summary>\n\n"
         )
-        out.append(f"{_escape(j['summary'])}\n\n| criterion | score | reasoning |\n|---|---|---|\n")
+        out.append(
+            f"{_escape(j['summary'])}\n\n| criterion | score | reasoning |\n|---|---|---|\n"
+        )
         for c in j["criteria"]:
             capped = f" (capped at {c['cap']})" if c["cap"] is not None else ""
-            out.append(f"| {c['name']} | {c['score']}{capped} | {_escape(c['reasoning'])} |\n")
-        out.append(f"\nHard checks: `{json.dumps(j['hard_checks'], sort_keys=True)}`\n\n</details>\n")
+            out.append(
+                f"| {c['name']} | {c['score']}{capped} | {_escape(c['reasoning'])} |\n"
+            )
+        out.append(
+            f"\nHard checks: `{json.dumps(j['hard_checks'], sort_keys=True)}`\n\n</details>\n"
+        )
     return "".join(out)

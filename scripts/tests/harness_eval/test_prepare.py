@@ -52,7 +52,15 @@ def src(tmp_path):
 def _prepare(src, start, tmp_path):
     ws = tmp_path / "ws"
     proc = subprocess.run(
-        ["bash", str(SCRIPT), str(src), start, "fixture.md", "docs/plans/p.md", str(ws)],
+        [
+            "bash",
+            str(SCRIPT),
+            str(src),
+            start,
+            "fixture.md",
+            "docs/plans/p.md",
+            str(ws),
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -64,7 +72,12 @@ def test_workspace_holds_no_later_commit(src, tmp_path):
     repo, a, b = src
     proc, ws = _prepare(repo, a, tmp_path)
     assert proc.returncode == 0, proc.stderr
-    assert subprocess.run(["git", "-C", str(ws), "cat-file", "-e", b], check=False).returncode != 0
+    assert (
+        subprocess.run(
+            ["git", "-C", str(ws), "cat-file", "-e", b], check=False
+        ).returncode
+        != 0
+    )
     listed = _git(ws, "log", "--all", "--format=%H").split()
     assert len(listed) == 2
     assert a in listed
