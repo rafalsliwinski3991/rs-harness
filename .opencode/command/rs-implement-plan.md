@@ -196,6 +196,9 @@ a stack.
 
 Print, per plan: path, tier, units completed, audit results, any `HALT`, residual findings, PR URLs (or "no PRs opened; rerun this command to open them"), and the ledger path. The ledger is gitignored, so this report is the copy a later reader can see.
 
+End by telling the user to start a new session for the next phase, such as review or merge, and
+pass it the ledger path, so that phase starts from the ledger rather than this session's context.
+
 ---
 
 ## Standing rules

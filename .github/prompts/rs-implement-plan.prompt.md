@@ -306,6 +306,9 @@ Report on every plan. For each, report to the user: the plan path and tier, task
 found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable review findings you did
 **not** act on, the PR URLs with their sources (or "no PRs opened; rerun this command to open them"), and the ledger path.
 
+End by telling the user to start a new session for the next phase, such as review or merge, and
+pass it the ledger path, so that phase starts from the ledger rather than this session's context.
+
 
 ---
 

@@ -241,3 +241,6 @@ Lean was <X>. **User answered:** <Y>. **Pushed back on** <objection> → <held /
 When the session closes, do a final pass: record only answered decisions as **Settled decisions**. If the user closed early, move each remaining question to **Carried as flags**, marked **undecided**, retaining its number, question, options, and lean; empty **Current frontier** and set **Status** to Closed early with the count. Otherwise set it to Complete. Set **Approved** to pending. Make **Target design** describe the agreed outcome and its limits standalone, without presenting undecided items as decisions. Scan for contradictions, ambiguous requirements, and scope too large for one plan; correct issues or decompose the work.
 
 Ask the user to review and explicitly approve the artifact, including any unresolved flags. Record their explicit approval and date in **Approved**; if they do not approve, leave it pending and do not hand off. Only after approval, hand it to `$rs-plan-from-brainstorm`: the artifact is the input to a plan, not the plan itself. Do not start implementing during this command.
+
+After approval, tell the user to start a new session for planning and pass it the brainstorm
+doc's path, so the plan starts from the document rather than this session's context.

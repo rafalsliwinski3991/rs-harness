@@ -229,3 +229,6 @@ plan before handing it to `$rs-implement-plan`.
 
 Report back: the plan path, whether it was lightweight, standard, or full, the task
 or commit count where applicable, and the findings you accepted.
+
+Then tell the user to start a new session for implementation and pass it the plan path, so
+implementation starts from the plan rather than this session's context.
