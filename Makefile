@@ -35,3 +35,4 @@ test:
 
 lint:
 	uvx ruff check scripts/
+	uvx ruff format --check scripts/
