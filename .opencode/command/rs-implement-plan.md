@@ -88,6 +88,8 @@ Audit the unit only when it needs one: a standard-plan unit marked `moderate` or
 
 A commit is done only when the report shows a green focused run and a green full gate. You do not weaken a gate the plan names.
 
+In every tier, a unit whose diff adds or changes a database migration also applies the migrations and runs the project's integration tests, using the commands the project's instructions name; that output tail is gate evidence too.
+
 ## Step 4 — Final review
 
 After the last unit, write `branch.diff` for `git diff <base>...HEAD`.

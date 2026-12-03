@@ -136,6 +136,9 @@ For each unit of work:
   as the plan specifies.
 2. Run the plan's focused validation and gate command (`make test`, `make lint`, whatever the plan
   names).
+  A unit whose diff adds or changes a database migration also applies the migrations and runs the
+  project's integration tests, using the commands the project's instructions name; that output
+  tail is gate evidence too.
 3. **Commit only once the validation and gate are green.** A red gate is fixed before committing, never after. Fix
    forward applies to *reviewer findings only*, never to gate failures.
 4. Append to the ledger: the commit subject, the gate command you ran, and the **tail of its real
