@@ -36,3 +36,4 @@ test:
 lint:
 	uvx ruff check scripts/
 	uvx ruff format --check scripts/
+	python3 scripts/check_conventions.py
