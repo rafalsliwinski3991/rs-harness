@@ -66,17 +66,17 @@ When designing an interface, ask:
 
 ## Designing for testability
 
-Good interfaces make testing natural:
+Good interfaces make testing natural. The examples are Python; the rules hold in any language.
 
 1. **Accept dependencies, don't create them.**
 
    ```python
    # Testable
-   async def run_expert(state: ExpertState, search: SearchClient) -> dict: ...
+   def build_report(order_id: str, payments: PaymentGateway) -> Report: ...
 
    # Hard to test
-   async def run_expert(state: ExpertState) -> dict:
-       search = BraveSearch(os.environ["BRAVE_SEARCH_KEY"])
+   def build_report(order_id: str) -> Report:
+       payments = StripeGateway(os.environ["STRIPE_API_KEY"])
    ```
 
    Pass collaborators through configuration or arguments instead of constructing
@@ -86,12 +86,12 @@ Good interfaces make testing natural:
 
    ```python
    # Testable
-   def classify(state: OrchestratorState) -> dict:
-       return {"route": "expert"}
+   def classify(ticket: Ticket) -> str:
+       return "billing"
 
    # Hard to test
-   def classify(state: OrchestratorState) -> None:
-       state["route"] = "expert"
+   def classify(ticket: Ticket) -> None:
+       ticket.queue = "billing"
    ```
 
 3. **Small surface area.** Fewer public functions = fewer tests needed. Fewer
@@ -109,7 +109,7 @@ Good interfaces make testing natural:
 ## Rejected framings
 
 - **Depth as ratio of implementation-lines to interface-lines** (Ousterhout): rewards padding the implementation. We use depth-as-leverage instead.
-- **"Interface" as a `Protocol`, an ABC, or a class's public methods**: too narrow: interface here includes every fact a caller must know, including a node's state keys and the exceptions it raises.
+- **"Interface" as a `Protocol`, an ABC, or a class's public methods**: too narrow: interface here includes every fact a caller must know, including the keys it reads from a shared dict and the exceptions it raises.
 - **"Boundary"**: overloaded with DDD's bounded context. Say **seam** or **interface**.
 
 ## Going deeper
