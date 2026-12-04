@@ -150,6 +150,9 @@ For each unit of work:
   as the plan specifies.
 2. Run the plan's focused validation and gate command (`make test`, `make lint`, whatever the plan
   names).
+  A unit whose diff adds or changes a database migration also applies the migrations and runs the
+  project's integration tests, using the commands the project's instructions name; that output
+  tail is gate evidence too.
 3. **Commit only once the validation and gate are green.** A red gate is fixed before committing, never after. Fix
    forward applies to *reviewer findings only*, never to gate failures.
 4. Append to the ledger: the commit subject, the gate command you ran, and the **tail of its real
@@ -169,10 +172,10 @@ have more than one commit. Define `commit-auditor` with `define_subagent` (`Name
 - `HALT` when the brief/plan cannot be applied to the current code, or the diff does something the plan never asked for. A `HALT` is also a `FAIL`.
 ### Quality
 - `PASS` or `FAIL`.
-- `Important`: wrong behavior, a missed requirement, a test that cannot fail, an assertion on a fake, an expected value computed by the code under test, a test missing an `# Arrange`, `# Act`, or `# Assert` section (`# Act + Assert` counts as both), or an edge case the plan's test catalogue names with no test. Each with a concrete failure scenario.
+- `Important`: wrong behavior, a missed requirement, a test that cannot fail, an assertion on a fake, an expected value computed by the code under test, a test missing an `# Arrange`, `# Act`, or `# Assert` section (`# Act + Assert` counts as both) when the project has no `scripts/check_conventions.py`, or an edge case the plan's test catalogue names with no test. Each with a concrete failure scenario.
 - `Minor`: polish, including a test that breaks the `unit-tests` skill's readability rules. A minor does not fail the unit.
 ### Gate
-- `PASS` if the report or ledger entry contains a real gate command and output tail, `FAIL` if it does not.").
+- `PASS` if the report or ledger entry contains a real gate command and output tail, `FAIL` if it does not. When the project has `scripts/check_conventions.py`, `PASS` also needs that script's passing output in the gate evidence; it, not this audit, enforces test sections and constant placement.").
 
 Launch `commit-auditor` with `invoke_subagent` (`TypeName: "commit-auditor"`, `Role: "Unit <NN> Commit Auditor"`, `Model: "inherit"`), giving it the plan path, the unit's plan section (or brief path), the diff path, and where its gate evidence is (the report for a full plan, the ledger otherwise). End your turn (call no more tools) and wait for its message. It returns Spec, Quality, and Gate verdicts; the first line of each says `PASS` or `FAIL`.
 
@@ -313,6 +316,9 @@ Report to the user, per plan: the plan path and tier, tasks or commits made, uni
 found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable review findings you did
 **not** act on, the PR URLs with their sources (or "no PRs opened; rerun this command to open them"), and the ledger path.
 
+End by telling the user to start a new session for the next phase, such as review or merge, and
+pass it the ledger path, so that phase starts from the ledger rather than this session's context.
+
 ---
 
 ## Standing rules
@@ -320,6 +326,8 @@ found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable re
 - Every spawned subagent is defined with `define_subagent` and launched with `invoke_subagent`: `preflight-scout` and `plan-implementer` use `Model: "flash"`; `commit-auditor` and all three lenses use `Model: "inherit"`.
 - Lightweight and standard: you are the only writer. Full: `plan-implementer` is the only code writer, one at a time, on the checked-out unit branch. Every review subagent has `EnableWriteTools: false`; asking one to change a file will fail.
 - Mark a commit done only on a gate you actually ran.
+- When the project has `scripts/check_conventions.py`, every unit's gate also runs
+  `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
 - Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.

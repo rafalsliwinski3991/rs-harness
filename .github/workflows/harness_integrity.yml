@@ -13,8 +13,8 @@ on:
       - "AGENTS.md"
       - "CLAUDE.md"
       - "Makefile"
-      - "scripts/harness_integrity/**"
-      - "scripts/log_metrics.py"
+      - "scripts/**"
+      - "ruff.toml"
       - "docs/harness_logs/TEMPLATE.md"
       - "ai_tools_notes.md"
 

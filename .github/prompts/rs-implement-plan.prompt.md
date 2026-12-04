@@ -136,6 +136,9 @@ For each unit of work:
   as the plan specifies.
 2. Run the plan's focused validation and gate command (`make test`, `make lint`, whatever the plan
   names).
+  A unit whose diff adds or changes a database migration also applies the migrations and runs the
+  project's integration tests, using the commands the project's instructions name; that output
+  tail is gate evidence too.
 3. **Commit only once the validation and gate are green.** A red gate is fixed before committing, never after. Fix
    forward applies to *reviewer findings only*, never to gate failures.
 4. Append to the ledger: the commit subject, the gate command you ran, and the **tail of its real
@@ -156,7 +159,8 @@ source files, and give three verdicts:
   the current code or the diff does something the plan never asked for; a `HALT` is also a `FAIL`.
 - **Quality** — `PASS` or `FAIL`. `Important`: wrong behavior, a missed requirement, a test that cannot
   fail, an assertion on a fake, or an expected value computed by the code under test. `Minor`: polish.
-- **Gate** — `PASS` only if the ledger entry holds a real gate command and output tail.
+- **Gate** — `PASS` only if the ledger entry holds a real gate command and output tail. When the
+  project has `scripts/check_conventions.py`, that script's passing output must be there too.
 
 Then:
 
@@ -302,6 +306,9 @@ Report on every plan. For each, report to the user: the plan path and tier, task
 found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable review findings you did
 **not** act on, the PR URLs with their sources (or "no PRs opened; rerun this command to open them"), and the ledger path.
 
+End by telling the user to start a new session for the next phase, such as review or merge, and
+pass it the ledger path, so that phase starts from the ledger rather than this session's context.
+
 
 ---
 
@@ -309,6 +316,8 @@ found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable re
 
 - You are the only writer; every review pass is read-only, and you apply the fixes.
 - Mark a commit done only on a gate you actually ran.
+- When the project has `scripts/check_conventions.py`, every unit's gate also runs
+  `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
 - Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.

@@ -25,8 +25,7 @@ STAGE_RE = re.compile(
 )
 METRICS_RE = re.compile(r"^## Metrics\b.*?(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 TABLE_HEAD = (
-    "| Stage | Minutes | Tokens (all) | Output tokens | Cost |\n"
-    "|---|---|---|---|---|\n"
+    "| Stage | Minutes | Tokens (all) | Output tokens | Cost |\n|---|---|---|---|---|\n"
 )
 CLAUDE_PROJECTS = Path.home() / ".claude" / "projects"
 OPENCODE_DB = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
@@ -116,7 +115,9 @@ def claude_paths(log: Path, since: datetime, session: str | None) -> list[Path]:
     if session:
         main = root / f"{session}.jsonl"
     else:
-        found = [p for p in root.glob("*.jsonl") if p.stat().st_mtime >= since.timestamp()]
+        found = [
+            p for p in root.glob("*.jsonl") if p.stat().st_mtime >= since.timestamp()
+        ]
         if not found:
             raise LookupError(f"no Claude Code transcript under {root}")
         named = [p for p in found if log.name in p.read_text()]
@@ -140,7 +141,8 @@ def opencode_usage(
                 raise LookupError("no OpenCode session overlaps the window")
             session = row[0]
         ids = [session] + [
-            r[0] for r in con.execute("select id from session where parent_id=?", (session,))
+            r[0]
+            for r in con.execute("select id from session where parent_id=?", (session,))
         ]
         total = out = 0
         cost = 0.0
@@ -156,8 +158,13 @@ def opencode_usage(
             t = msg.get("tokens", {})
             cache = t.get("cache", {})
             total += sum(
-                (t.get("input", 0), t.get("output", 0), t.get("reasoning", 0),
-                 cache.get("read", 0), cache.get("write", 0))
+                (
+                    t.get("input", 0),
+                    t.get("output", 0),
+                    t.get("reasoning", 0),
+                    cache.get("read", 0),
+                    cache.get("write", 0),
+                )
             )
             out += t.get("output", 0) + t.get("reasoning", 0)
             cost += msg.get("cost", 0) or 0
@@ -196,7 +203,9 @@ def _skip(reason: str) -> int:
 def write_metrics(log: Path, text: str, new_rows: list[str], session: str) -> None:
     old = METRICS_RE.search(text)
     sessions = [
-        ln for ln in (old.group(0) if old else "").splitlines() if ln.startswith("Session:")
+        ln
+        for ln in (old.group(0) if old else "").splitlines()
+        if ln.startswith("Session:")
     ]
     if f"Session: {session}" not in sessions:
         sessions.append(f"Session: {session}")
@@ -223,7 +232,9 @@ def main(argv: list[str] | None = None) -> int:
         # header names only the harness that started the log.
         claude = [s for s in pending if s.harness == "claude-code"]
         claude_files = (
-            claude_paths(args.log, min(s.start for s in claude), args.session) if claude else []
+            claude_paths(args.log, min(s.start for s in claude), args.session)
+            if claude
+            else []
         )
         sessions = [claude_files[0].stem] if claude_files else []
         rows = []
@@ -231,7 +242,11 @@ def main(argv: list[str] | None = None) -> int:
             if s.harness == "claude-code":
                 rows.append(_row(s, claude_usage(claude_files, s)))
             elif s.harness == "opencode":
-                rows.append(_row(s, opencode_usage(OPENCODE_DB, str(Path.cwd()), s, args.session)))
+                rows.append(
+                    _row(
+                        s, opencode_usage(OPENCODE_DB, str(Path.cwd()), s, args.session)
+                    )
+                )
             else:
                 rows.append(_row(s, None))
         if any(s.harness == "opencode" for s in pending):

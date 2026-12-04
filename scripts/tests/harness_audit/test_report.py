@@ -24,7 +24,9 @@ def test_title():
 def test_neutral():
     # Arrange
     text = "ping @alice about #12 and C#"
-    url = "see https://github.com/o/r/issues/123 and [x](https://github.com/o/r/pull/45)"
+    url = (
+        "see https://github.com/o/r/issues/123 and [x](https://github.com/o/r/pull/45)"
+    )
     # Act
     neutralised = report.neutral(text)
     neutralised_url = report.neutral(url)
@@ -42,7 +44,11 @@ def test_neutral():
 
 def test_body_neutralises_model_text():
     # Arrange
-    found = [Finding(kind=2, file="a.md", line=1, quote="q", problem="@org/team see #5", fix="f")]
+    found = [
+        Finding(
+            kind=2, file="a.md", line=1, quote="q", problem="@org/team see #5", fix="f"
+        )
+    ]
     # Act
     text = report.body(found, "PR #9", "77e1f02", "https://run")
     # Assert
@@ -64,7 +70,16 @@ def test_body_groups_by_kind_in_order():
 
 def test_body_renders_multiline_quote_and_fix():
     # Arrange
-    found = [Finding(kind=1, file="a.md", line=1, quote="first\nsecond", problem="p", fix="the fix")]
+    found = [
+        Finding(
+            kind=1,
+            file="a.md",
+            line=1,
+            quote="first\nsecond",
+            problem="p",
+            fix="the fix",
+        )
+    ]
     # Act
     lines = report.body(found, "PR #9", "77e1f02", "https://run").splitlines()
     # Assert
@@ -77,7 +92,10 @@ def test_body_collapses_newlines_in_problem_and_fix():
     # Arrange
     found = [
         Finding(
-            kind=3, file="a.md", line=1, quote="q",
+            kind=3,
+            file="a.md",
+            line=1,
+            quote="q",
             problem="line one\n## forged heading\n- [x] injected",
             fix="fix one\n### another forged heading",
         )
@@ -94,8 +112,15 @@ def test_body_collapses_newlines_in_problem_and_fix():
 def test_dropped_note_neutralises_the_model_chosen_path():
     # Arrange
     dropped = [
-        {"kind": 1, "file": "b`md\n## forged", "line": 2, "quote": "q", "problem": "p", "fix": "f",
-         "reason": "not a tracked file"},
+        {
+            "kind": 1,
+            "file": "b`md\n## forged",
+            "line": 2,
+            "quote": "q",
+            "problem": "p",
+            "fix": "f",
+            "reason": "not a tracked file",
+        },
     ]
     # Act
     note = report.dropped_note(dropped)
@@ -119,11 +144,15 @@ def test_clip_does_not_exceed_the_byte_budget():
     assert short == "short"
     assert at_budget == report.clip(at_budget)
     assert clipped.endswith(report.TRUNCATED)
-    assert len(clipped.encode()) <= report.MAX_BODY_BYTES + len(report.TRUNCATED.encode())
+    assert len(clipped.encode()) <= report.MAX_BODY_BYTES + len(
+        report.TRUNCATED.encode()
+    )
     assert clipped_multibyte.endswith(report.TRUNCATED)
     # The cut never splits a multibyte character into mojibake.
     assert clipped_multibyte.encode("utf-8").decode("utf-8") == clipped_multibyte
-    assert len(clipped_multibyte.encode()) <= report.MAX_BODY_BYTES + len(report.TRUNCATED.encode())
+    assert len(clipped_multibyte.encode()) <= report.MAX_BODY_BYTES + len(
+        report.TRUNCATED.encode()
+    )
 
 
 def test_decide():
@@ -164,9 +193,21 @@ def _run_report(monkeypatch, tmp_path, fake, findings_document, summary):
     findings_path = tmp_path / "findings.json"
     findings_path.write_text(json.dumps(findings_document))
     monkeypatch.setattr(
-        sys, "argv",
-        ["report.py", "--findings", str(findings_path), "--target", "PR #175",
-         "--sha", "77e1f02abc", "--run-url", "https://run", "--summary", str(summary)],
+        sys,
+        "argv",
+        [
+            "report.py",
+            "--findings",
+            str(findings_path),
+            "--target",
+            "PR #175",
+            "--sha",
+            "77e1f02abc",
+            "--run-url",
+            "https://run",
+            "--summary",
+            str(summary),
+        ],
     )
 
 
@@ -175,11 +216,31 @@ def test_main_supersedes_the_previous_issue(tmp_path, monkeypatch):
     fake = _FakeGh()
     summary = tmp_path / "summary.md"
     _run_report(
-        monkeypatch, tmp_path, fake,
+        monkeypatch,
+        tmp_path,
+        fake,
         {
-            "findings": [{"kind": 2, "file": "a.md", "line": 1, "quote": "q", "problem": "p", "fix": "f"}],
-            "dropped": [{"kind": 1, "file": "b.md", "line": 2, "quote": "q", "problem": "p", "fix": "f",
-                         "reason": "not a tracked file"}],
+            "findings": [
+                {
+                    "kind": 2,
+                    "file": "a.md",
+                    "line": 1,
+                    "quote": "q",
+                    "problem": "p",
+                    "fix": "f",
+                }
+            ],
+            "dropped": [
+                {
+                    "kind": 1,
+                    "file": "b.md",
+                    "line": 2,
+                    "quote": "q",
+                    "problem": "p",
+                    "fix": "f",
+                    "reason": "not a tracked file",
+                }
+            ],
         },
         summary,
     )
@@ -195,7 +256,12 @@ def test_main_supersedes_the_previous_issue(tmp_path, monkeypatch):
     assert label_calls[0][-1] == "--force"
     assert list_calls[0][-1] == "number,title"
     order = {call: i for i, call in enumerate(fake.calls)}
-    assert order[label_calls[0]] < order[list_calls[0]] < order[create_calls[0]] < order[close_calls[0]]
+    assert (
+        order[label_calls[0]]
+        < order[list_calls[0]]
+        < order[create_calls[0]]
+        < order[close_calls[0]]
+    )
     create = create_calls[0]
     assert "--body-file" in create and create[create.index("--body-file") + 1] == "-"
     assert "Harness audit: PR #175 @ 77e1f02 (1 finding)" in " ".join(create)
@@ -214,9 +280,22 @@ def test_main_writes_the_summary_before_gh_fails(tmp_path, monkeypatch):
         raise subprocess.CalledProcessError(1, "gh", stderr="no auth")
 
     _run_report(
-        monkeypatch, tmp_path, failing_gh,
-        {"findings": [{"kind": 2, "file": "a.md", "line": 1, "quote": "q", "problem": "p", "fix": "f"}],
-         "dropped": []},
+        monkeypatch,
+        tmp_path,
+        failing_gh,
+        {
+            "findings": [
+                {
+                    "kind": 2,
+                    "file": "a.md",
+                    "line": 1,
+                    "quote": "q",
+                    "problem": "p",
+                    "fix": "f",
+                }
+            ],
+            "dropped": [],
+        },
         summary,
     )
     # Act
@@ -239,10 +318,18 @@ def test_main_reports_every_close_failure(tmp_path, monkeypatch):
         def __call__(self, *args, stdin=None):
             self.calls.append(tuple(args))
             if "list" in args:
-                return json.dumps([
-                    {"number": 5, "title": "Harness audit: PR #175 @ a (1 finding)"},
-                    {"number": 6, "title": "Harness audit: PR #175 @ b (1 finding)"},
-                ])
+                return json.dumps(
+                    [
+                        {
+                            "number": 5,
+                            "title": "Harness audit: PR #175 @ a (1 finding)",
+                        },
+                        {
+                            "number": 6,
+                            "title": "Harness audit: PR #175 @ b (1 finding)",
+                        },
+                    ]
+                )
             if "close" in args:
                 number = args[2]
                 if number == "5" and number not in self.closed:
@@ -283,9 +370,23 @@ def test_main_with_only_dropped_findings_says_how_many(tmp_path, monkeypatch):
     fake = _FakeGh()
     summary = tmp_path / "summary.md"
     _run_report(
-        monkeypatch, tmp_path, fake,
-        {"findings": [], "dropped": [{"kind": 1, "file": "b.md", "line": 2, "quote": "q",
-                                      "problem": "p", "fix": "f", "reason": "not a tracked file"}]},
+        monkeypatch,
+        tmp_path,
+        fake,
+        {
+            "findings": [],
+            "dropped": [
+                {
+                    "kind": 1,
+                    "file": "b.md",
+                    "line": 2,
+                    "quote": "q",
+                    "problem": "p",
+                    "fix": "f",
+                    "reason": "not a tracked file",
+                }
+            ],
+        },
         summary,
     )
     # Act

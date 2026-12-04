@@ -70,14 +70,40 @@ def test_opencode_usage_sums_assistant_messages(tmp_path):
     con = sqlite3.connect(db)
     con.execute("create table message (id text, session_id text, data text)")
     msgs = [
-        ("m1", "parent", {"role": "assistant", "cost": 0.25,
-         "tokens": {"input": 10, "output": 5, "reasoning": 2, "cache": {"read": 100, "write": 3}}}),
-        ("m2", "child", {"role": "assistant", "cost": 0.5,
-         "tokens": {"input": 1, "output": 1, "reasoning": 0, "cache": {"read": 10, "write": 0}}}),
+        (
+            "m1",
+            "parent",
+            {
+                "role": "assistant",
+                "cost": 0.25,
+                "tokens": {
+                    "input": 10,
+                    "output": 5,
+                    "reasoning": 2,
+                    "cache": {"read": 100, "write": 3},
+                },
+            },
+        ),
+        (
+            "m2",
+            "child",
+            {
+                "role": "assistant",
+                "cost": 0.5,
+                "tokens": {
+                    "input": 1,
+                    "output": 1,
+                    "reasoning": 0,
+                    "cache": {"read": 10, "write": 0},
+                },
+            },
+        ),
         ("m3", "parent", {"role": "user"}),
     ]
     for mid, sid, data in msgs:
-        con.execute("insert into message values (?, ?, ?)", (mid, sid, json.dumps(data)))
+        con.execute(
+            "insert into message values (?, ?, ?)", (mid, sid, json.dumps(data))
+        )
     con.commit()
     con.close()
     assert collect.opencode_usage(db) == collect.Usage(14, 110, 8, 0.75)
@@ -96,7 +122,10 @@ def test_capture_diff_includes_untracked_excludes_ignored(tmp_path):
     _git(ws, "add", "-A")
     _git(ws, "commit", "-q", "-m", "base")
     base = subprocess.run(
-        ["git", "-C", str(ws), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ["git", "-C", str(ws), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     (ws / "committed.txt").write_text("c")
     _git(ws, "add", "-A")
@@ -118,7 +147,10 @@ def test_capture_diff_lists_rename_both_ways_and_odd_names_whole(tmp_path):
     _git(ws, "add", "-A")
     _git(ws, "commit", "-q", "-m", "base")
     base = subprocess.run(
-        ["git", "-C", str(ws), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ["git", "-C", str(ws), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     _git(ws, "mv", "old.py", "new name.py")
     (ws / "é.py").write_text("x")
@@ -135,7 +167,11 @@ def test_timing_marks_timeout():
 
 
 def test_parse_checks():
-    assert collect.parse_checks("0,1,0") == {"tests_before": 0, "tests_after": 1, "lint": 0}
+    assert collect.parse_checks("0,1,0") == {
+        "tests_before": 0,
+        "tests_after": 1,
+        "lint": 0,
+    }
     assert collect.parse_checks(",,") is None
     assert collect.parse_checks("") is None
     assert collect.parse_checks("0,x,1") is None
@@ -159,15 +195,41 @@ def _run_main(
     scripts = Path(__file__).resolve().parents[2]
     subprocess.run(
         [
-            sys.executable, "-m", "harness_eval.collect",
-            "--subject", "plan-x", "--kind", "plan", "--repeat", "1",
-            "--harness", "claude", "--model", "m", "--ws", str(ws), "--base", "x",
-            "--output", "plan.md",
-            "--started-file", str(tmp_path / "start"), "--ended-file", str(tmp_path / "end"),
-            "--step-timeout-s", "2700", "--agent-outcome", outcome, "--out", str(out),
+            sys.executable,
+            "-m",
+            "harness_eval.collect",
+            "--subject",
+            "plan-x",
+            "--kind",
+            "plan",
+            "--repeat",
+            "1",
+            "--harness",
+            "claude",
+            "--model",
+            "m",
+            "--ws",
+            str(ws),
+            "--base",
+            "x",
+            "--output",
+            "plan.md",
+            "--started-file",
+            str(tmp_path / "start"),
+            "--ended-file",
+            str(tmp_path / "end"),
+            "--step-timeout-s",
+            "2700",
+            "--agent-outcome",
+            outcome,
+            "--out",
+            str(out),
             *(extra_args or []),
         ],
-        cwd=scripts, check=True, capture_output=True, env={**os.environ, **(env or {})},
+        cwd=scripts,
+        check=True,
+        capture_output=True,
+        env={**os.environ, **(env or {})},
     )
     return json.loads((out / "result.json").read_text())
 
@@ -181,7 +243,10 @@ def test_main_marks_crash_not_timeout(tmp_path):
 
 def _rev(ws: Path, ref: str) -> str:
     return subprocess.run(
-        ["git", "-C", str(ws), "rev-parse", ref], capture_output=True, text=True, check=True
+        ["git", "-C", str(ws), "rev-parse", ref],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
 
 
@@ -209,13 +274,37 @@ def test_an_implement_run_collects_one_diff_and_no_unit_split(tmp_path):
     # Act
     subprocess.run(
         [
-            sys.executable, "-m", "harness_eval.collect",
-            "--subject", "impl-x", "--kind", "implement", "--repeat", "1",
-            "--harness", "claude", "--model", "m", "--ws", str(ws), "--base", base,
-            "--started-file", str(tmp_path / "start"), "--ended-file", str(tmp_path / "end"),
-            "--step-timeout-s", "2700", "--agent-outcome", "success", "--out", str(out),
+            sys.executable,
+            "-m",
+            "harness_eval.collect",
+            "--subject",
+            "impl-x",
+            "--kind",
+            "implement",
+            "--repeat",
+            "1",
+            "--harness",
+            "claude",
+            "--model",
+            "m",
+            "--ws",
+            str(ws),
+            "--base",
+            base,
+            "--started-file",
+            str(tmp_path / "start"),
+            "--ended-file",
+            str(tmp_path / "end"),
+            "--step-timeout-s",
+            "2700",
+            "--agent-outcome",
+            "success",
+            "--out",
+            str(out),
         ],
-        cwd=scripts, check=True, capture_output=True,
+        cwd=scripts,
+        check=True,
+        capture_output=True,
     )
     result = json.loads((out / "result.json").read_text())
 
@@ -246,7 +335,11 @@ def test_redact_scrubs_every_file(tmp_path):
     out.mkdir()
     (out / "harness_logs" / "p").mkdir(parents=True)
     secret = "sk-secret-value-1"
-    targets = [out / "raw.json", out / "candidate.diff", out / "harness_logs" / "p" / "ledger.md"]
+    targets = [
+        out / "raw.json",
+        out / "candidate.diff",
+        out / "harness_logs" / "p" / "ledger.md",
+    ]
     for t in targets:
         t.write_text(f"a {secret} b short12 c")
     clean = out / "clean.txt"

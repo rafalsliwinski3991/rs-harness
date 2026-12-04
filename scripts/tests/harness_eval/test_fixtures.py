@@ -23,7 +23,11 @@ def plan_headings() -> list[str]:
     lines = (FIXTURE / IMPL_PLAN).read_text().splitlines()
     groups = [
         [line for line in lines if re.match(pattern, line)]
-        for pattern in (r"### Unit \d\d: ", r"### 4\.\d Unit \d\d: ", r"### 5\.\d Unit \d\d$")
+        for pattern in (
+            r"### Unit \d\d: ",
+            r"### 4\.\d Unit \d\d: ",
+            r"### 5\.\d Unit \d\d$",
+        )
     ]
     return [heading for unit in zip(*groups, strict=True) for heading in unit]
 
@@ -104,7 +108,9 @@ def test_plan_leg_files_exist():
     assert missing == []
     assert task["implement"]["fixture"] == IMPL_PLAN
     assert task["plan"]["reference"] == "ref_plan_to_plan_leg.md"
-    assert (FIXTURE / task["plan"]["reference"]).read_text() != (FIXTURE / IMPL_PLAN).read_text()
+    assert (FIXTURE / task["plan"]["reference"]).read_text() != (
+        FIXTURE / IMPL_PLAN
+    ).read_text()
 
 
 def test_unit_sections_are_the_plans_unit_05_headings():
@@ -125,7 +131,9 @@ def test_unit_refs_are_commit_ids_and_paths_are_unique():
 
     # Act
     refs = [u[key] for u in units.values() for key in ("ref_start", "ref_end")]
-    duplicated = [n for n, u in units.items() if len(set(u["files"])) != len(u["files"])]
+    duplicated = [
+        n for n, u in units.items() if len(set(u["files"])) != len(u["files"])
+    ]
 
     # Assert
     assert all(SHA_RE.fullmatch(ref) for ref in refs)
@@ -137,8 +145,18 @@ def test_allowed_paths_cover_the_reference_diff(unit):
     # Arrange
     spec = load_task()["implement"]["units"][unit]
     diff = subprocess.run(
-        ["git", "-C", str(REPO), "diff", "--name-only", spec["ref_start"], spec["ref_end"]],
-        capture_output=True, text=True, check=False,
+        [
+            "git",
+            "-C",
+            str(REPO),
+            "diff",
+            "--name-only",
+            spec["ref_start"],
+            spec["ref_end"],
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if diff.returncode:
         pytest.skip("the reference commits are not in this checkout")

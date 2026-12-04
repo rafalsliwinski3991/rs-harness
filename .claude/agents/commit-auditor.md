@@ -28,10 +28,11 @@ Reply with only these parts:
 - `PASS` or `FAIL`.
 - `Important`: wrong behavior, a missed requirement, a test that cannot fail, an assertion on a fake,
   an expected value computed by the code under test, a test missing an `# Arrange`, `# Act`, or
-  `# Assert` section (`# Act + Assert` counts as both), or an edge case the plan's test catalogue names with no test. Each with a concrete failure scenario.
+  `# Assert` section (`# Act + Assert` counts as both) when the project has no
+  `scripts/check_conventions.py`, or an edge case the plan's test catalogue names with no test. Each with a concrete failure scenario.
 - `Minor`: polish, including a test that breaks the `unit-tests` skill's readability rules. A minor
   does not fail the unit.
 
 ### Gate
 
-- `PASS` if the report contains a real gate command and output tail, `FAIL` if it does not.
+- `PASS` if the report contains a real gate command and output tail, `FAIL` if it does not. When the project has `scripts/check_conventions.py`, `PASS` also needs that script's passing output in the gate evidence; it, not this audit, enforces test sections and constant placement.

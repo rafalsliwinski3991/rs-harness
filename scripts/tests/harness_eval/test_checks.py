@@ -1,6 +1,10 @@
 from harness_eval import checks
 
-FILES = ["agentic_backend/src/config.py", "requirements.txt", "agentic_backend/src/agents/x/other.py"]
+FILES = [
+    "agentic_backend/src/config.py",
+    "requirements.txt",
+    "agentic_backend/src/agents/x/other.py",
+]
 
 PLAN = """# Plan
 **Tier:** full
@@ -36,7 +40,9 @@ def test_tier_needs_the_word_tier_or_plan():
 
 
 def _pc(units=1, tier="full", cited=10, unresolved=0):
-    return checks.PlanChecks(tier, units, cited, tuple("p" * i for i in range(unresolved)))
+    return checks.PlanChecks(
+        tier, units, cited, tuple("p" * i for i in range(unresolved))
+    )
 
 
 def test_plan_caps():

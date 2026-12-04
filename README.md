@@ -21,6 +21,9 @@ review, feedback, and pull-request workflows.
 3. Preserve the symlinks in `.opencode/skills/` and `.agents/skills/`; their
    targets are relative to the project root. Copy `scripts/log_metrics.py` and
    `docs/harness_logs/TEMPLATE.md` for workflows that write run logs.
+   Copy `scripts/check_conventions.py` to check test sections and constant
+   placement, then run `python3 scripts/check_conventions.py --write-baseline`
+   once to record the project's current offenders.
 4. Keep the target project's own `CLAUDE.md` and `AGENTS.md`. The workflows
    rely on its instructions for validation commands, naming, and generated
    files. Ignore generated run logs and local agent settings in the target.

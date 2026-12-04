@@ -88,6 +88,8 @@ Audit the unit only when it needs one: a standard-plan unit marked `moderate` or
 
 A commit is done only when the report shows a green focused run and a green full gate. You do not weaken a gate the plan names.
 
+In every tier, a unit whose diff adds or changes a database migration also applies the migrations and runs the project's integration tests, using the commands the project's instructions name; that output tail is gate evidence too.
+
 ## Step 4 — Final review
 
 After the last unit, write `branch.diff` for `git diff <base>...HEAD`.
@@ -194,6 +196,9 @@ a stack.
 
 Print, per plan: path, tier, units completed, audit results, any `HALT`, residual findings, PR URLs (or "no PRs opened; rerun this command to open them"), and the ledger path. The ledger is gitignored, so this report is the copy a later reader can see.
 
+End by telling the user to start a new session for the next phase, such as review or merge, and
+pass it the ledger path, so that phase starts from the ledger rather than this session's context.
+
 ---
 
 ## Standing rules
@@ -202,3 +207,4 @@ Print, per plan: path, tier, units completed, audit results, any `HALT`, residua
 - The brief file is the unit's requirements. The task prompt points at it.
 - Where the plan and the code disagree, the code wins. Record the disagreement. If the unit then cannot be implemented as written, `HALT` and ask.
 - Reviewer agents have `edit: deny`. If you ask one to change a file, the tool will fail.
+- When the project has `scripts/check_conventions.py`, every unit's gate also runs `python3 scripts/check_conventions.py`.

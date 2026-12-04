@@ -44,6 +44,7 @@ def claude_usage(raw: Path) -> Usage:
     cost = result.get("total_cost_usd")
     models = list((result.get("modelUsage") or {}).values())
     if models:
+
         def total(key: str) -> int:
             return sum(m.get(key, 0) for m in models)
 
@@ -105,7 +106,11 @@ def capture_diff(ws: Path, base: str, out: Path) -> list[str]:
 def redact(out: Path, secrets: Iterable[str]) -> None:
     """Replace every secret value in every collected file before upload."""
     # Longest first, so a secret that contains another is not left half-scrubbed.
-    values = sorted({s.encode() for s in secrets if len(s) >= REDACT_MIN_CHARS}, key=len, reverse=True)
+    values = sorted(
+        {s.encode() for s in secrets if len(s) >= REDACT_MIN_CHARS},
+        key=len,
+        reverse=True,
+    )
     if not values:
         return
     for path in out.rglob("*"):
@@ -126,7 +131,9 @@ def read_epoch(path: Path) -> int | None:
         return None
 
 
-def timing(started: int | None, ended: int | None, limit_s: int) -> tuple[float | None, bool]:
+def timing(
+    started: int | None, ended: int | None, limit_s: int
+) -> tuple[float | None, bool]:
     if started is None or ended is None:
         return None, False
     elapsed = ended - started
@@ -160,7 +167,9 @@ def main() -> None:
     p.add_argument("--agent-outcome", required=True, help="the agent step's outcome")
     p.add_argument("--checks", default="", help="tests_before,tests_after,lint")
     p.add_argument(
-        "--redact-env", default="", help="comma-separated names of env vars whose values are scrubbed"
+        "--redact-env",
+        default="",
+        help="comma-separated names of env vars whose values are scrubbed",
     )
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
@@ -175,7 +184,9 @@ def main() -> None:
     changed: list[str] = []
     if args.kind == "plan":
         plan = args.ws / args.output
-        (args.out / "candidate.md").write_text(plan.read_text() if plan.exists() else "")
+        (args.out / "candidate.md").write_text(
+            plan.read_text() if plan.exists() else ""
+        )
     else:
         changed = capture_diff(args.ws, args.base, args.out)
     logs = args.ws / "docs" / "harness_logs"
