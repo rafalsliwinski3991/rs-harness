@@ -30,7 +30,9 @@ Then restate scope, the checklist as a table (item, check, owner: agent or user)
 
 ## Step 3 — Branch and loop file
 
-Stop and ask if the working tree has uncommitted changes or `loop/<slug>` already exists. Otherwise cut `loop/<slug>` from the approved base branch. Create the loop file with the approved table, the budget, the branch name, and an empty iteration log. Then make one empty seed commit (`git commit --allow-empty -m "Start loop: <slug>"`), push with `git push -u origin loop/<slug>`, and open one draft pull request from `loop/<slug>` against the approved base with `gh pr create --draft --body-file <file>`. The body is the `pr-description` skill's loop placeholder: work in progress plus the checklist table. Record its URL in the loop file. The draft PR belongs to the loop itself, not to the delivery choice in Step 2: review runs on it whether or not the user later asks for delivery.
+If the `pr-description` skill is not installed, stop and report that it must be copied with this command; never write a PR body without it.
+
+Stop and ask if the working tree has uncommitted changes or `loop/<slug>` already exists. Otherwise cut `loop/<slug>` from the approved base branch. Create the loop file with the approved table, the budget, the branch name, and an empty iteration log. Then make one empty seed commit (`git commit --allow-empty -m "Start loop: <slug>"`), push with `git push -u origin loop/<slug>`, and open one draft pull request. First write the body to a file in the scratchpad. The body is the `pr-description` skill's loop placeholder: work in progress plus the checklist table. Then run `gh pr create --draft --base <base> --head loop/<slug> --title "<the slice's goal, in a few words>" --body-file <file>`, where `<base>` is the approved base. Record its URL in the loop file. The draft PR belongs to the loop itself, not to the delivery choice in Step 2: review runs on it whether or not the user later asks for delivery.
 
 Run every agent check once and log its result. Each should fail now. If one already passes, stop and ask the user to reword or drop it before Step 4; it cannot close the loop as is.
 
