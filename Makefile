@@ -31,7 +31,7 @@ inventory:
 	python3 scripts/harness_integrity/ai_tools_inventory.py $(SKIP_SKILLS)
 
 test:
-	uvx --with pydantic --with openai pytest -q scripts/tests
+	uvx pytest -q scripts/tests
 
 lint:
 	uvx ruff check scripts/

@@ -47,34 +47,6 @@ and run logs under `docs/harness_logs/`. Preserve `docs/harness_logs/TEMPLATE.md
 and ignore generated artifacts if the target project does not track them.
 `scripts/log_metrics.py` adds usage metrics when the client exposes them.
 
-## Evaluations
-
-The optional `harness-eval.yml` workflow is manual and fixture-driven. It
-runs Claude Code and/or OpenCode against a historical task, judges the result
-through OpenRouter, and records history on an `eval-history` branch. It can
-incur provider charges and executes agents with broad permissions. Use only
-trusted fixtures and repositories, with scoped credentials.
-
-Create a fixture directory under `scripts/harness_eval/fixtures/` in the
-repository being evaluated. Use the included `deep_forecaster/task.json` as a
-schema example, replacing its commit IDs, plan, brainstorm, reference files,
-unit sections, and allowed files with ones from that repository. Those
-historical IDs belong to the original project and are not usable in this
-repository's history.
-
-For an implementation leg, add `test.sh` and `lint.sh` to the fixture. The
-workflow runs them from the candidate workspace before and after the agent;
-they must set up their own dependencies and exit nonzero on failure. Plan-only
-legs do not need these scripts. Reference commits must be present in the
-evaluated repository's Git history. Configure the provider credentials used by
-the chosen agent and the judge as Actions secrets, then dispatch the workflow
-with the fixture directory as `task`.
-
-The preparer overlays the current harness onto the selected start commit and
-does not copy local Claude settings. The original fixture remains as a schema
-and benchmark example, not a ready-to-run benchmark for arbitrary projects.
-The portable workflow has not been validated against live providers here.
-
 ## Maintaining ports
 
 Run `make sync-copilot link-skills inventory`, `make test`, and `make lint`
