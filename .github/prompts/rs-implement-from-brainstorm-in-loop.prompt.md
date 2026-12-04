@@ -9,7 +9,7 @@ Brainstorm: the text the user typed after the command.
 
 Implement a brainstorm's design in a loop that ends when the user's definition of done holds. The first argument is the artifact path (`docs/brainstorming/*.md`); the rest, if any, names the slice to build. You write the code, the tests, and the loop file.
 
-The loop file is `docs/harness_logs/copilot/<YYYYMonDD>_<slug>/loop.md` (gitignored; `<slug>` is the artifact's topic slug). It holds the definition of done and one entry per iteration, and is exempt from `docs/harness_logs/TEMPLATE.md`: no header, no metrics table. Trust it and `git log` over your recollection. If it already exists, read it, check out the branch it records, and resume at Step 4.
+The loop file is `docs/harness_logs/copilot/<YYYYMonDD>_<slug>/loop.md` (gitignored; `<slug>` is the artifact's topic slug). It holds the definition of done and one entry per iteration, and is exempt from `docs/harness_logs/TEMPLATE.md`: no header, no metrics table. Trust it and `git log` over your recollection. If it already exists, read it and check out the branch it records. If it records no pull request URL, Step 3 stopped partway: finish it from where it stopped. Make the seed commit only if the branch has no commit past the base. Push, and open the draft pull request unless `gh pr view loop/<slug>` already finds one. Record the URL, run the agent checks, then go to Step 4. Otherwise resume at Step 4.
 
 ---
 
