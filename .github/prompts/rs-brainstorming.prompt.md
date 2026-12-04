@@ -83,7 +83,7 @@ Frontier questions come from the tree's structure. The *pressure* comes from the
 
 ## Ask it the way a person would ask it
 
-The user is making a decision, not reviewing your architecture notes. A question they have to decode is a question they answer badly — or answer by picking whichever option sounded most confident. **Every question you pose must be answerable by someone who has never opened this codebase.**
+The user is making a decision, not reviewing your architecture notes. A question they have to decode is a question they answer badly — or answer by picking whichever option sounded most confident. **Every question you pose must be answerable by someone who has never opened this codebase.** Lead each decision question with one or two plain sentences that state the situation, why the decision matters, relevant constraints, and practical outcomes. Put this context before the options, and restate any context needed from earlier rounds.
 
 - **Lead with what the user would see.** A chat transcript, a terminal session, a before/after. The mechanism comes after the example, if at all. "You type X, the app does Y" beats any description of how Y is implemented.
 - **Use worked examples when they clarify a choice.** Use real strings, numbers, filenames, or outcomes instead of abstract placeholders.
@@ -100,11 +100,22 @@ This applies to what you *ask*. The artifact is a durable engineering record and
 ```
 ❓ **Q<n>** — **<short question title>**
 
-<One or two plain sentences: what is being decided, and why it is being decided now.>
+<One or two plain sentences covering the situation, why the decision matters, relevant constraints, and practical outcomes.>
 
 <When useful, a worked example showing what the user actually sees.>
 
-<When there are real alternatives, name each by what happens and what it costs.>
+<If there are real alternatives, include one block per option:>
+
+Option <letter> — <consequence>
+**Pros**
+- <supported benefit>
+- Unverified: <what is missing> (if any)
+
+**Cons**
+- <supported cost or limitation>
+- Unverified: <what is missing> (if any)
+
+<If there is only one suitable answer, state it and why instead of inventing options.>
 
 ➡️ **Lean:** <your recommended answer> _(<confidence: strong / weak / coin-flip>)_
 ⚔️ **Against it:** <the strongest meaningful case against your own lean>
@@ -112,7 +123,7 @@ This applies to what you *ask*. The artifact is a durable engineering record and
 
 Number questions continuously across the session — Q1, Q2, Q3 — so the round log and the artifact refer to the same question by the same name. In batch mode, group related questions beneath a shared topic and separate unrelated groups with `---`.
 
-Give a lean and, when there is a meaningful objection, the case against it. Keep straightforward questions brief rather than inventing alternatives or objections. When your lean is weak or a coin-flip, say so plainly rather than manufacturing confidence.
+Give every option its own block with explicit **Pros** and **Cons** sections for every comparison, including overall approaches. Put the **Lean** and **Against it** lines after the options. Use only supportable effects. If you cannot support a substantive pro or con, add an `Unverified: <what is missing>` entry under that section in the same round, and ask the user there rather than presenting an unsupported claim as fact; never invent a trade-off. Give a lean and, when there is a meaningful objection, the case against it. Keep straightforward questions brief rather than inventing alternatives or objections. When your lean is weak or a coin-flip, say so plainly rather than manufacturing confidence.
 
 **Before you send a round, read it back once.** If someone who has never seen this repo could not say what actually changes between the options, rewrite it. That check is cheap; a misunderstood question costs two rounds and can settle a decision the user never really made.
 
@@ -162,7 +173,7 @@ The session is done when the frontier is empty or the user closes it: every live
 
 ## Compare approaches
 
-Once the goal and constraints are clear, compare viable overall approaches before settling any decision that would lock in the shape. State the trade-offs and your recommendation; if only one approach is viable, explain why rather than inventing alternatives. Remove features that do not serve the goal.
+Once the goal and constraints are clear, compare viable overall approaches before settling any decision that would lock in the shape. Give each viable approach its own option block with explicit Pros and Cons, followed by the Lean and Against it lines. Use only supportable trade-offs; if only one approach is viable, explain why rather than inventing alternatives. Remove features that do not serve the goal.
 
 Present the final design in sections proportionate to their complexity. Cover architecture, components, data flow, error handling, and testing. Ask the user to approve each substantive section, revisiting the tree when their feedback reopens a decision.
 
