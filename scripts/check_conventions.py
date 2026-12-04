@@ -21,8 +21,10 @@ Stdlib only: CI may run this with a bare python3.
 
 import argparse
 import ast
+import io
 import re
 import sys
+import tokenize
 from pathlib import Path
 
 BASELINE = "scripts/conventions_baseline.txt"
@@ -41,8 +43,14 @@ def _skipped(rel: Path) -> bool:
     )
 
 
-def _sections_ok(lines: list[str]) -> bool:
-    sections = [m.group(1) for line in lines if (m := SECTION_COMMENT.match(line))]
+def _comments_by_line(text: str) -> dict[int, str]:
+    """Map each line number to its comment; a `#` inside a string is not one."""
+    tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+    return {t.start[0]: t.string for t in tokens if t.type == tokenize.COMMENT}
+
+
+def _sections_ok(comments: list[str]) -> bool:
+    sections = [m.group(1) for c in comments if (m := SECTION_COMMENT.match(c))]
     if "Arrange" not in sections:
         return False
     rest = sections[sections.index("Arrange") + 1 :]
@@ -66,9 +74,10 @@ def _test_functions(tree: ast.Module):
                     yield f"{node.name}.{item.name}", item
 
 
-def _test_section_findings(rel: str, tree: ast.Module, lines: list[str]):
+def _test_section_findings(rel: str, tree: ast.Module, comments: dict[int, str]):
     for name, node in _test_functions(tree):
-        if not _sections_ok(lines[node.lineno - 1 : node.end_lineno]):
+        span = range(node.lineno, node.end_lineno + 1)
+        if not _sections_ok([comments[n] for n in span if n in comments]):
             yield f"test-sections {rel}::{name}"
 
 
@@ -114,7 +123,7 @@ def find(root: Path) -> list[str]:
             continue
         rel = rel_path.as_posix()
         if "tests" in rel_path.parts[:-1]:
-            findings.extend(_test_section_findings(rel, tree, text.splitlines()))
+            findings.extend(_test_section_findings(rel, tree, _comments_by_line(text)))
         findings.extend(_constant_findings(rel, tree))
     return sorted(findings)
 

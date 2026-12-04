@@ -38,6 +38,16 @@ def test_out_of_order():
     x += 1
 """
 
+MARKERS_IN_A_STRING_TEST = '''
+def test_markers_in_a_string():
+    fixture = """
+    # Arrange
+    # Act
+    # Assert
+    """
+    assert fixture
+'''
+
 
 def _write(root: Path, rel: str, text: str) -> None:
     path = root / rel
@@ -91,6 +101,18 @@ def test_sections_out_of_order_are_a_finding(tmp_path: Path):
 
     # Assert
     assert findings == ["test-sections tests/test_c.py::test_out_of_order"]
+
+
+def test_section_markers_inside_a_string_are_a_finding(tmp_path: Path):
+    """Only real comments mark sections; a fixture's text does not."""
+    # Arrange
+    _write(tmp_path, "tests/test_f.py", MARKERS_IN_A_STRING_TEST)
+
+    # Act
+    findings = check_conventions.find(tmp_path)
+
+    # Assert
+    assert findings == ["test-sections tests/test_f.py::test_markers_in_a_string"]
 
 
 def test_a_method_finding_names_its_class(tmp_path: Path):
