@@ -103,19 +103,18 @@ This applies to what you *ask*. The artifact is a durable engineering record and
 
 <When useful, a worked example showing what the user actually sees.>
 
-Option A — <consequence>
+<If there are real alternatives, include one block per option:>
+
+Option <letter> — <consequence>
 **Pros**
 - <supported benefit>
+- Unverified: <what is missing> (if any)
 
 **Cons**
 - <supported cost or limitation>
+- Unverified: <what is missing> (if any)
 
-Option B — <consequence>
-**Pros**
-- <supported benefit>
-
-**Cons**
-- <supported cost or limitation>
+<If there is only one suitable answer, state it and why instead of inventing options.>
 
 ➡️ **Lean:** <your recommended answer> _(<confidence: strong / weak / coin-flip>)_
 ⚔️ **Against it:** <the strongest meaningful case against your own lean>
@@ -123,7 +122,7 @@ Option B — <consequence>
 
 Number questions continuously across the session — Q1, Q2, Q3 — so the round log and the artifact refer to the same question by the same name. In batch mode, group related questions beneath a shared topic and separate unrelated groups with `---`.
 
-Give every option its own block with explicit **Pros** and **Cons** sections for every comparison, including overall approaches. Keep the existing **Lean** and **Against it** lines after the options. Use only supportable effects. If you cannot support a substantive pro or con, keep that gap or uncertainty visible and ask the user before presenting an unsupported claim as fact; never invent a trade-off. Give a lean and, when there is a meaningful objection, the case against it. Keep straightforward questions brief rather than inventing alternatives or objections. When your lean is weak or a coin-flip, say so plainly rather than manufacturing confidence.
+Give every option its own block with explicit **Pros** and **Cons** sections for every comparison, including overall approaches. Put the **Lean** and **Against it** lines after the options. Use only supportable effects. If you cannot support a substantive pro or con, add an `Unverified: <what is missing>` entry under that section in the same round, and ask the user there rather than presenting an unsupported claim as fact; never invent a trade-off. Give a lean and, when there is a meaningful objection, the case against it. Keep straightforward questions brief rather than inventing alternatives or objections. When your lean is weak or a coin-flip, say so plainly rather than manufacturing confidence.
 
 **Before you send a round, read it back once.** If someone who has never seen this repo could not say what actually changes between the options, rewrite it. That check is cheap; a misunderstood question costs two rounds and can settle a decision the user never really made.
 
