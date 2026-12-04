@@ -155,9 +155,10 @@ For each unit of work:
   tail is gate evidence too.
 3. **Commit only once the validation and gate are green.** A red gate is fixed before committing, never after. Fix
    forward applies to *reviewer findings only*, never to gate failures.
-4. Append to the ledger: the commit subject, the gate command you ran, and the **tail of its real
-   output**. This is the evidence that the gate actually ran; an entry without it is treated as a
-   skipped gate. (A full plan's implementer puts this in its report.)
+4. Append to the ledger: the commit subject; each new test's name and its failure line from TDD step 2
+   (or the exception and its validation command); the gate command you ran; and the **tail of its
+   real output**. This is the evidence that the gate actually ran; an entry without it is treated as a
+   skipped gate. (A full plan's implementer puts this in its report, the failure lines as RED evidence.)
 5. For a standard plan, run Step 4 only when the scout marked the unit `moderate` or `high`. For a
    full plan, run Step 4 after every unit. A lightweight plan does not require a per-unit audit unless
    implementation reveals a concrete risk that escalates its tier.
@@ -220,7 +221,7 @@ Then append `Final heads: <unit-01-branch> <sha>, …, <top-branch> <sha>` to th
 
 Once the plan's final review is clean, open its pull requests in the shape the checkpoint chose. The
 checkpoint answer is the authorization; ask again only when something below stops the step. A live or
-smoke gate that is still failing or open does not stop this step: list it under "Checks" in every
+smoke gate that is still failing or open does not stop this step: list it under "Evidence" in every
 description it concerns. If the answer was **none**, append `PRs: none (checkpoint)` to the ledger and go
 to Step 7. A later run on the same plan resumes here (see the resume rule above) and asks again at its
 checkpoint.
@@ -243,66 +244,30 @@ checkpoint.
      rather than repair it.
    - **One PR.** Push the top branch with `git push -u origin <top-branch>`. If a PR already heads it
      (`gh pr list --head <top-branch> --json number`), reuse that PR. Otherwise write its description
-     first (item 4), then run `gh pr create --base <base> --head <top-branch> --title "<plan title>" --body-file <file>`, adding
+     file first (item 4), then run `gh pr create --base <base> --head <top-branch> --title "<plan title>" --body-file <file>`, adding
      `--draft` for a draft. The title is the plan's own title line without its leading `# Plan:`.
-4. Load the `writing-for-people` skill. Then write each description to a file in the scratchpad and
-   apply it with `gh pr edit <number> --body-file <file>`; on a rerun this replaces the existing
-   description. Take every section from the plan, the ledger,
-   and the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`), and never invent one. A section with
-   nothing to report is one line, such as "Audit clean.". Use these headings, in this order:
-
-   ```markdown
-   ## What this PR does
-   <two to four plain sentences: what a user or developer sees change>
-
-   ## Why
-   <the plan path and section, such as `docs/plans/<file>.md` §4.4, and the reason in one or two sentences>
-
-   ## Why this PR exists
-   <"Plan unit <NN>." Then each commit added to the unit during the run, as `<sha> <subject>`, with the
-   failed check or finding that caused it, taken from the ledger>
-
-   ## How to review it
-   1. `<path>`: <what to check there>
-   <one line per file, in the order a reviewer should read them: riskiest first, tests last>
-
-   ## What implement-plan's own review found
-   <the unit's audit verdicts and every Minor the ledger kept, or "Audit clean."; the final-review lens
-   findings on this unit's files and what was done with each>
-
-   ## Checks
-   <the focused validation and gate commands with their result; every live or smoke gate that failed or
-   is still open, from the ledger; or "All gates green.">
-
-   ## Source
-
-   - Asana: <task URL>
-   - GitHub: Closes #<n>
-   - GitHub: Refs #<n>
-   - Aikido: <issue id> <issue link>
-   ```
-
-   **A stack** gets one description per layer, built from that unit.
-
-   **One PR** gets one description for the whole plan:
-   - "Why this PR exists" says `Plan units 01–<NN> in one PR (checkpoint choice).`, followed by the
-     commits each unit added during the run.
-   - "How to review it" and "What implement-plan's own review found" are grouped by unit, in plan order.
-   - `## Source` lists every unit's sources, with every delivered issue as `Closes`.
-
-   In a stack, a GitHub issue is `Closes` on the last unit that delivers it and `Refs` on every earlier
-   one. A unit the user confirmed at the checkpoint has no source gets the single line
-   `- None (confirmed at checkpoint)`, which `rs-gh-stack-merge` lists as manual.
-
-   `rs-gh-stack-merge` parses the `## Source` lines to close the sources, so keep the heading and the
-   prefixes verbatim. End the body with the pull-request attribution line the harness supplies, if it
-   supplies one.
+4. Load the `pr-description` and `writing-for-people` skills. If `pr-description` is not installed, stop
+   and report that it must be copied with this command; never write a body without it, because
+   `rs-gh-stack-merge` parses its `## Source` lines. Write each description by `pr-description`'s
+   **stack layer** variant for a stack, or its **single PR** variant for one PR, to a file in the
+   scratchpad. Apply it with `gh pr edit <number> --body-file <file>` to a PR that exists; on a rerun
+   this replaces the existing description. Supply, per unit:
+   - what the unit does and why, from its plan section, to restate in plain words (the plan's path
+     stays out of the body);
+   - from the ledger: the commits added to the unit during the run with the failed check or finding
+     behind each, each new test's name and failure line, the gate commands and their output tails, the
+     audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
+   - for a full plan, the unit report's RED evidence;
+   - the final-review lens findings on the unit's files and what was done with each;
+   - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
+   - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
+     A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
 5. Record in the ledger one `PR: <url> <sources>` line per pull request, then show each line, plus the
    final `gh stack view` for a stack.
 
-The step is done when every pull request has a body carrying every heading above and a non-empty
-`## Source` section. Never merge a PR, force-push, or rewrite commits here; `rs-gh-stack-merge` merges
-a stack.
+The step is done when every pull request has a body carrying all seven `pr-description` headings and a
+non-empty `## Source` section. Never merge a PR, force-push, or rewrite commits here;
+`rs-gh-stack-merge` merges a stack.
 
 ## Step 7 — Report
 
