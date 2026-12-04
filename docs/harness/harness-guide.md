@@ -35,11 +35,6 @@ creates relative links in OpenCode and Antigravity without replacing their
 client-specific skill directories. `make inventory` checks that command ports
 and shared skills exist, not whether their bodies have equivalent meaning.
 
-`/e2e` is available directly to Claude Code and Copilot CLI. It discovers the
-target project's Playwright conventions and asks when setup is unknown.
-`swarm` requires the QuickJS PTC `swarm_task` runtime. Both are excluded from
-the copied and linked shared-skill ports; CLI disables `swarm` explicitly.
-
 ## Artifacts
 
 Workflows write brainstorms to `docs/brainstorming/`, plans to `docs/plans/`,

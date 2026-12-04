@@ -33,7 +33,7 @@ def test_complete_tree_has_nothing_missing(tmp_path):
     _complete_tree(tmp_path)
 
     # Act
-    missing = ai_tools_inventory.find_missing(tmp_path, set())
+    missing = ai_tools_inventory.find_missing(tmp_path)
 
     # Assert
     assert missing == []
@@ -48,7 +48,7 @@ def test_missing_command_port_is_reported(tmp_path):
     (tmp_path / ".agents/skills/rs-foo/SKILL.md").unlink()
 
     # Act
-    missing = ai_tools_inventory.find_missing(tmp_path, set())
+    missing = ai_tools_inventory.find_missing(tmp_path)
 
     # Assert
     assert missing == [
@@ -68,26 +68,24 @@ def test_dangling_skill_link_is_reported(tmp_path):
     (tmp_path / ".agents/skills/bar").symlink_to("../../.claude/skills/gone")
 
     # Act
-    missing = ai_tools_inventory.find_missing(tmp_path, set())
+    missing = ai_tools_inventory.find_missing(tmp_path)
 
     # Assert
     assert missing == [".opencode/skills/bar", ".agents/skills/bar"]
 
 
-def test_skipped_skill_needs_no_copies(tmp_path):
-    """A skill in skipped_skills is exempt from non-Claude copies and links."""
+def test_a_skill_missing_all_ports_is_reported(tmp_path):
+    """Every canonical skill needs all three ports, even if it is newly added."""
     # Arrange
     _complete_tree(tmp_path)
-    _touch(tmp_path, ".claude/skills/swarm/SKILL.md")
+    _touch(tmp_path, ".claude/skills/new-skill/SKILL.md")
 
     # Act
-    missing_when_skipped = ai_tools_inventory.find_missing(tmp_path, {"swarm"})
-    missing_when_included = ai_tools_inventory.find_missing(tmp_path, set())
+    missing = ai_tools_inventory.find_missing(tmp_path)
 
     # Assert
-    assert missing_when_skipped == []
-    assert missing_when_included == [
-        ".opencode/skills/swarm",
-        ".github/skills/swarm",
-        ".agents/skills/swarm",
+    assert missing == [
+        ".opencode/skills/new-skill",
+        ".github/skills/new-skill",
+        ".agents/skills/new-skill",
     ]

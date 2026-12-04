@@ -2,11 +2,10 @@
 
 Claude Code's tree is canonical. Every command in `.claude/commands/` needs a
 port under OpenCode, Copilot, and Antigravity, and every skill in
-`.claude/skills/` needs a copy or link under all three, except the skills named
-on the command line (the Makefile's SKIP_SKILLS). Only existence is checked:
-whether a port's body still matches the original is reviewed by hand and by the
-harness audit. Agents are left out because each harness keeps a deliberately
-different set.
+`.claude/skills/` needs a copy or link under all three. Only existence is
+checked: whether a port's body still matches the original is reviewed by hand
+and by the harness audit. Agents are left out because each harness keeps a
+deliberately different set.
 
 Run from the repository root: `make inventory`.
 """
@@ -28,7 +27,7 @@ SKILL_COPIES = [
 ]
 
 
-def find_missing(root: Path, skipped_skills: set[str]) -> list[str]:
+def find_missing(root: Path) -> list[str]:
     """Return every expected port or skill path that does not exist under root."""
     expected = [
         port.format(name=command.stem)
@@ -38,7 +37,7 @@ def find_missing(root: Path, skipped_skills: set[str]) -> list[str]:
     expected += [
         copy.format(name=skill.name)
         for skill in sorted((root / ".claude/skills").iterdir())
-        if skill.is_dir() and skill.name not in skipped_skills
+        if skill.is_dir()
         for copy in SKILL_COPIES
     ]
     # exists() follows symlinks, so a dangling OpenCode or Antigravity link counts as missing.
@@ -46,7 +45,7 @@ def find_missing(root: Path, skipped_skills: set[str]) -> list[str]:
 
 
 def main() -> None:
-    missing = find_missing(ROOT, set(sys.argv[1:]))
+    missing = find_missing(ROOT)
     for path in missing:
         print(f"missing: {path}", file=sys.stderr)
     if missing:

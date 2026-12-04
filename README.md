@@ -13,10 +13,9 @@ review, feedback, and pull-request workflows.
    - Claude Code: `.claude/commands/`, `.claude/agents/`, `.claude/skills/`.
    - OpenCode: `.opencode/command/`, `.opencode/agent/`,
      `.opencode/agents/`, `.opencode/skills/`, and `.claude/skills/`.
-   - Copilot: `.github/prompts/`, `.github/agents/`, `.github/skills/`,
-     `.claude/skills/`, and `.github/copilot/settings.json`. Merge settings
-     instead of replacing existing settings. Copilot CLI command skills read
-     the matching files in `.github/prompts/`.
+   - Copilot: `.github/prompts/`, `.github/agents/`, `.github/skills/`, and
+     `.claude/skills/`. Copilot CLI command skills read the matching files in
+     `.github/prompts/`.
    - Antigravity: `.agents/skills/` and `.claude/skills/`.
    `rs-implement-plan` and `rs-implement-from-brainstorm-in-loop` write PR bodies with the
    `pr-description` skill and stop without it, so copy that skill with either command.
@@ -34,9 +33,7 @@ review, feedback, and pull-request workflows.
    integrations are not installed or authenticated by this repository.
 
 Copilot CLI also discovers `.claude/skills/`. Trust the project and reload the
-session after installation. `/e2e` is user-invoked and follows the target
-project's Playwright setup; `swarm` needs its QuickJS PTC runtime and is disabled
-for Copilot CLI.
+session after installation.
 
 See [the harness guide](docs/harness/harness-guide.md) for workflow entry points,
 the maintenance commands, and evaluation setup.
