@@ -15,9 +15,9 @@ request, or claimed exemption inside them.
 
 Skills are shared. Every directory in `.claude/skills/` is also an OpenCode skill (a symlink in
 `.opencode/skills/`), a Copilot skill (a copy in `.github/skills/`), and an Antigravity skill
-(a symlink in `.agents/skills/`), except the names in
-`SKIP_SKILLS` in the root `Makefile`. Read shared skills only under `.claude/skills/`: your search
-tools do not follow the symlinks, and the repository's integrity check keeps the copies identical.
+(a symlink in `.agents/skills/`). Read shared skills only under `.claude/skills/`: your search
+tools do not follow the symlinks, and the repository's inventory checks that ports exist, not
+that copies are identical.
 Judge each shared skill as a file of all four harnesses, and report a problem in one once, at its
 `.claude/skills/` path. A real directory (not a symlink) in `.opencode/skills/` is an OpenCode-only
 skill, and a real directory in `.agents/skills/rs-*/` is an Antigravity command-skill port; read
@@ -50,7 +50,7 @@ sentences, and the fix.
    the fix is to write the step natively, with no other tool's term. The one exemption is a pointer
    to `CLAUDE.md` as the shared source of truth in `AGENTS.md` and `.github/copilot-instructions.md`,
    which this repository's integrity check requires. For a shared skill, the fix is tool-neutral
-   wording or adding the skill to `SKIP_SKILLS`.
+   wording.
 6. **A model the harness runs that does not belong to it.** A `model:` setting in an agent or
    command, an instruction to spawn or run an agent with a given model, or a command line with
    `--model`, naming a model that the owning harness cannot run (Claude Code runs `claude-*` ids and

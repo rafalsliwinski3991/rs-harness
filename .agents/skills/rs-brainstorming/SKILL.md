@@ -97,6 +97,11 @@ This applies to what you *ask*. The artifact is a durable engineering record and
 
 ## Round format
 
+Render user-facing rounds as Markdown, not as literal Markdown source. Put a blank line after
+the round heading and between the question context, each option block, and the Lean/Against it
+lines. Before sending, check that every `**` emphasis marker is paired around non-empty text and
+that no literal `**` markers remain outside code examples.
+
 ```
 ❓ **Q<n>** — **<short question title>**
 
