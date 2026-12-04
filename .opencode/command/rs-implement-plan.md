@@ -64,7 +64,7 @@ A live gate whose key or credit is missing stays blocked. Do not start the next 
 
 Walk units in plan order, starting where the user said. Finish the unit's audit before cutting the next branch. The parent branch must contain the unit's commits before the child branch is created.
 
-**Lightweight or standard plan.** For each unit, create `<stack-slug>/<NN>-<short-slug>` from the previous unit's branch (unit 01's parent is the base branch), check it out, and record `BASE` with `git rev-parse HEAD` in the ledger. Then implement the unit yourself by the test-first rules in `.opencode/agents/plan-implementer.md`: a new test fails for the missing behavior first, make the smallest change that passes, and the focused command and then the full gate are green before the commit. Append the commit subject and the real tail of the gate's output to the ledger. Write no brief or report; skip the numbered loop below.
+**Lightweight or standard plan.** For each unit, create `<stack-slug>/<NN>-<short-slug>` from the previous unit's branch (unit 01's parent is the base branch), check it out, and record `BASE` with `git rev-parse HEAD` in the ledger. Then implement the unit yourself by the test-first rules in `.opencode/agents/plan-implementer.md`: a new test fails for the missing behavior first, make the smallest change that passes, and the focused command and then the full gate are green before the commit. Append to the ledger the commit subject, each new test's name and its failure line from the first red run (or the exception and its validation command), and the real tail of the gate's output. Write no brief or report; skip the numbered loop below.
 
 Audit the unit only when it needs one: a standard-plan unit marked `moderate` or `high` in the pre-flight table, or a lightweight-plan unit whose implementation reveals a concrete risk. Write `unit-<NN>.diff` from `BASE` to the unit's HEAD (never `HEAD~1`), dispatch `plan-unit-auditor` with the plan path, the unit's plan section in place of a brief, the diff path, and the ledger in place of a report, and apply its result yourself. `HALT`: stop the run, show the finding, and wait. `FAIL` or an `Important` finding: fix it yourself, run the focused command and the full gate, rewrite `unit-<NN>.diff` from `BASE` to the new HEAD, and dispatch `plan-unit-auditor` on that whole unit diff, at most twice; if the unit still fails after the second fix, stop and ask the user and do not mark it complete. `Minor`: copy it into the ledger. Dispatch no `plan-implementer`. Then append `Unit <NN>: complete (commits <base>..<head>, review <clean|N minor|none>)`; use `none` when no audit ran.
 
@@ -108,7 +108,7 @@ Then append `Final heads: <unit-01-branch> <sha>, …, <top-branch> <sha>` to th
 
 Once the final review is clean, open its pull requests in the shape the checkpoint chose. The
 checkpoint answer is the authorization; ask again only when something below stops the step. A live or
-smoke gate that is still failing or open does not stop this step: list it under "Checks" in every
+smoke gate that is still failing or open does not stop this step: list it under "Evidence" in every
 description it concerns. If the answer was **none**, append `PRs: none (checkpoint)` to the ledger and go
 to Step 6. A later run on the same plan resumes here (see the resume rule above) and asks again at its
 checkpoint.
@@ -131,66 +131,30 @@ checkpoint.
      rather than repair it.
    - **One PR.** Push the top branch with `git push -u origin <top-branch>`. If a PR already heads it
      (`gh pr list --head <top-branch> --json number`), reuse that PR. Otherwise write its description
-     first (item 4), then run `gh pr create --base <base> --head <top-branch> --title "<plan title>" --body-file <file>`, adding
+     file first (item 4), then run `gh pr create --base <base> --head <top-branch> --title "<plan title>" --body-file <file>`, adding
      `--draft` for a draft. The title is the plan's own title line without its leading `# Plan:`.
-4. Load the `writing-for-people` skill. Then write each description to a file in the scratchpad and
-   apply it with `gh pr edit <number> --body-file <file>`; on a rerun this replaces the existing
-   description. Take every section from the plan, the ledger,
-   and the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`), and never invent one. A section with
-   nothing to report is one line, such as "Audit clean.". Use these headings, in this order:
-
-   ```markdown
-   ## What this PR does
-   <two to four plain sentences: what a user or developer sees change>
-
-   ## Why
-   <the plan path and section, such as `docs/plans/<file>.md` §4.4, and the reason in one or two sentences>
-
-   ## Why this PR exists
-   <"Plan unit <NN>." Then each commit added to the unit during the run, as `<sha> <subject>`, with the
-   failed check or finding that caused it, taken from the ledger>
-
-   ## How to review it
-   1. `<path>`: <what to check there>
-   <one line per file, in the order a reviewer should read them: riskiest first, tests last>
-
-   ## What implement-plan's own review found
-   <the unit's audit verdicts and every Minor the ledger kept, or "Audit clean."; the final-review lens
-   findings on this unit's files and what was done with each>
-
-   ## Checks
-   <the focused validation and gate commands with their result; every live or smoke gate that failed or
-   is still open, from the ledger; or "All gates green.">
-
-   ## Source
-
-   - Asana: <task URL>
-   - GitHub: Closes #<n>
-   - GitHub: Refs #<n>
-   - Aikido: <issue id> <issue link>
-   ```
-
-   **A stack** gets one description per layer, built from that unit.
-
-   **One PR** gets one description for the whole plan:
-   - "Why this PR exists" says `Plan units 01–<NN> in one PR (checkpoint choice).`, followed by the
-     commits each unit added during the run.
-   - "How to review it" and "What implement-plan's own review found" are grouped by unit, in plan order.
-   - `## Source` lists every unit's sources, with every delivered issue as `Closes`.
-
-   In a stack, a GitHub issue is `Closes` on the last unit that delivers it and `Refs` on every earlier
-   one. A unit the user confirmed at the checkpoint has no source gets the single line
-   `- None (confirmed at checkpoint)`, which `rs-gh-stack-merge` lists as manual.
-
-   `rs-gh-stack-merge` parses the `## Source` lines to close the sources, so keep the heading and the
-   prefixes verbatim. End the body with the pull-request attribution line the harness supplies, if it
-   supplies one.
+4. Load the `pr-description` and `writing-for-people` skills. If `pr-description` is not installed, stop
+   and report that it must be copied with this command; never write a body without it, because
+   `rs-gh-stack-merge` parses its `## Source` lines. Write each description by `pr-description`'s
+   **stack layer** variant for a stack, or its **single PR** variant for one PR, to a file in the
+   scratchpad. Apply it with `gh pr edit <number> --body-file <file>` to a PR that exists; on a rerun
+   this replaces the existing description. Supply, per unit:
+   - what the unit does and why, from its plan section, to restate in plain words (the plan's path
+     stays out of the body);
+   - from the ledger: the commits added to the unit during the run with the failed check or finding
+     behind each, each new test's name and failure line, the gate commands and their output tails, the
+     audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
+   - for a full plan, the unit report's RED evidence;
+   - the final-review lens findings on the unit's files and what was done with each;
+   - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
+   - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
+     A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
 5. Record in the ledger one `PR: <url> <sources>` line per pull request, then show each line, plus the
    final `gh stack view` for a stack.
 
-The step is done when every pull request has a body carrying every heading above and a non-empty
-`## Source` section. Never merge a PR, force-push, or rewrite commits here; `rs-gh-stack-merge` merges
-a stack.
+The step is done when every pull request has a body carrying all seven `pr-description` headings and a
+non-empty `## Source` section. Never merge a PR, force-push, or rewrite commits here;
+`rs-gh-stack-merge` merges a stack.
 
 ## Step 6 — Report
 
