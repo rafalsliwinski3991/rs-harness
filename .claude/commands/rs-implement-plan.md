@@ -13,7 +13,7 @@ and the next plan starts from a fresh checkout of the base branch. Step 7 report
 
 You are the lead. You coordinate and write briefs, the ledger, diff files, and pull-request
 bodies. Lightweight and standard plans: you are also the only code writer. Full plan: every unit is
-implemented by a fresh `plan-implementer` agent working from a brief file, and you do not edit
+implemented by a fresh `rs-plan-implementer` agent working from a brief file, and you do not edit
 production code or tests. Every review agent is read-only.
 
 Workspace, one directory per plan: `docs/harness_logs/claude-code/<plan-filename-stem>/` (gitignored; create it if
@@ -47,7 +47,7 @@ exact library and installed version, then call `query-docs` with that identifier
 Record any material documentation result in the ledger. The checked-out code,
 lockfile, and repository guidance remain authoritative for local behavior.
 
-For a **standard or full plan**, spawn a single teammate named `scout` using the `preflight-scout` agent
+For a **standard or full plan**, spawn a single teammate named `scout` using the `rs-preflight-scout` agent
 type, and give it the plan path and this brief:
 
 > Compare the plan at `<path>` against this repository as it is right now. Read the actual files the
@@ -106,13 +106,13 @@ Walk the plan's ordered change steps, tasks, or commits **in order**, starting w
 Work on one at a time, in the plan's order — the ordering is the plan's safety property.
 
 Lightweight and standard plans are implemented directly by the lead; the standard plan receives
-exactly one final `correctness-lens` review. For a full plan, run this loop per unit, finishing its
+exactly one final `rs-correctness-lens` review. For a full plan, run this loop per unit, finishing its
 audit before cutting the next branch:
 
 1. Cut the unit branch from the previous one and record `BASE` (`git rev-parse HEAD`) in the ledger.
 2. Write `unit-<NN>-brief.md`: that unit's plan section, the interfaces earlier units established, the
    branch name, `BASE`, the focused test command, and the full gate command. Not the rest of the plan.
-3. Spawn `plan-implementer` with the brief path, the report path, and one line on where the unit sits.
+3. Spawn `rs-plan-implementer` with the brief path, the report path, and one line on where the unit sits.
 4. Read its status. `DONE` / `DONE_WITH_CONCERNS`: go to Step 4. `NEEDS_CONTEXT`: add the fact to the
    brief and spawn a fresh implementer. `BLOCKED`: spawn one fresh implementer with the report path,
    the failure, and an instruction to take a different approach; if that is also `BLOCKED`, stop and
@@ -133,7 +133,7 @@ Keep every ordered plan unit independently reviewable and compatible with GitHub
 For every feature, bug fix, refactor, or other production behavior change in every plan tier, use
 red-green-refactor:
 
-1. Write one focused test for the behavior that is missing or must change, by the `unit-tests`
+1. Write one focused test for the behavior that is missing or must change, by the `rs-unit-tests`
    skill.
 2. Run it and confirm it fails for the expected reason, not due to a typo or broken setup.
 3. Write the smallest production change that makes it pass.
@@ -166,13 +166,13 @@ For each unit of work:
 ## Step 4 — Per-unit audit
 
 Write `unit-<NN>.diff` as `git diff <BASE>..HEAD` on the unit branch. Never use `HEAD~1`: a unit may
-have more than one commit. Spawn `commit-auditor` with the plan path, the unit's plan section (or
+have more than one commit. Spawn `rs-commit-auditor` with the plan path, the unit's plan section (or
 brief path), the diff path, and where its gate evidence is (the report for a full plan, the ledger
 otherwise). It returns Spec, Quality, and Gate verdicts; the first line of each says `PASS` or `FAIL`.
 
 - **`HALT`** → stop the run, report it to the user, and wait. This is a scope question and it is not
   yours to settle.
-- **`FAIL` or an `Important` finding** → fix it (full plan: spawn `plan-implementer` with the findings;
+- **`FAIL` or an `Important` finding** → fix it (full plan: spawn `rs-plan-implementer` with the findings;
   otherwise yourself) as a follow-up commit, using the TDD rule when behavior changes, then gate and
   log it. After each fix, rewrite `unit-<NN>.diff` from `BASE` to the new HEAD and re-audit that whole unit diff. At most two fix rounds per
   unit; if it still fails, stop and ask the user.
@@ -188,17 +188,17 @@ After the last plan unit, review the result against the branch diff
 
 - **Lightweight plan** -- review the final diff yourself against its scope and focused validation.
   Spawn a lens only when a concrete finding escalates the work.
-- **Standard plan** -- spawn exactly one `correctness-lens` using the correctness brief below.
+- **Standard plan** -- spawn exactly one `rs-correctness-lens` using the correctness brief below.
 - **Full plan** -- **you** spawn all three lenses in parallel. A teammate cannot spawn teammates, so
   this fan-out has to come from here.
 
-- `correctness-lens` — broken call sites, deletions whose callers survive, behaviour that silently
+- `rs-correctness-lens` — broken call sites, deletions whose callers survive, behaviour that silently
   changed, error and state paths that differ from before.
-- `framework-lens` — is this the current correct idiom for the versions **actually installed** in
+- `rs-framework-lens` — is this the current correct idiom for the versions **actually installed** in
   this repo? Check the API surfaces the diff calls and the version constraints it assumes.
   Use Context7's `resolve-library-id` and `query-docs` when current external
   documentation is needed.
-- `guidance-compliance-lens` — did this change require updating `CLAUDE.md`, `AGENTS.md`, and
+- `rs-guidance-compliance-lens` — did this change require updating `CLAUDE.md`, `AGENTS.md`, and
   `.github/copilot-instructions.md` per this repo's own rule, and do those files still describe the
   code truthfully?
 
@@ -246,9 +246,9 @@ checkpoint.
      (`gh pr list --head <top-branch> --json number`), reuse that PR. Otherwise write its description
      file first (item 4), then run `gh pr create --base <base> --head <top-branch> --title "<plan title>" --body-file <file>`, adding
      `--draft` for a draft. The title is the plan's own title line without its leading `# Plan:`.
-4. Load the `pr-description` and `writing-for-people` skills. If `pr-description` is not installed, stop
+4. Load the `rs-pr-description` and `rs-writing-for-people` skills. If `rs-pr-description` is not installed, stop
    and report that it must be copied with this command; never write a body without it, because
-   `rs-gh-stack-merge` parses its `## Source` lines. Write each description by `pr-description`'s
+   `rs-gh-stack-merge` parses its `## Source` lines. Write each description by `rs-pr-description`'s
    **stack layer** variant for a stack, or its **single PR** variant for one PR, to a file in the
    scratchpad. Apply it with `gh pr edit <number> --body-file <file>` to a PR that exists; on a rerun
    this replaces the existing description. Supply, per unit:
@@ -265,7 +265,7 @@ checkpoint.
 5. Record in the ledger one `PR: <url> <sources>` line per pull request, then show each line, plus the
    final `gh stack view` for a stack.
 
-The step is done when every pull request has a body carrying all seven `pr-description` headings and a
+The step is done when every pull request has a body carrying all seven `rs-pr-description` headings and a
 non-empty `## Source` section. Never merge a PR, force-push, or rewrite commits here;
 `rs-gh-stack-merge` merges a stack.
 
@@ -286,9 +286,9 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
 
 ## Standing rules
 
-- Every spawned subagent (`scout`, `auditor`, `plan-implementer`, and all three lenses) runs on Sonnet 5.5 at
+- Every spawned subagent (`scout`, `auditor`, `rs-plan-implementer`, and all three lenses) runs on Sonnet 5.5 at
   medium effort; no other model or effort level.
-- Lightweight and standard: you are the only writer. Full: `plan-implementer` is the only writer, one
+- Lightweight and standard: you are the only writer. Full: `rs-plan-implementer` is the only writer, one
   at a time, on the checked-out unit branch. A review agent has no write tools; asking one to change a
   file will fail.
 - Reviewers must be told to message their findings. An idle notification tells you a teammate

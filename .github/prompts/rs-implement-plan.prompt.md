@@ -101,7 +101,7 @@ Begin implementing only after the user answers. If the user does not respond, th
 Walk the plan's ordered change steps, tasks, or commits **in order**, starting where the user said.
 Work on one at a time, in the plan's order — the ordering is the plan's safety property.
 
-You implement every unit directly. The standard plan receives exactly one final `correctness-lens`
+You implement every unit directly. The standard plan receives exactly one final `rs-correctness-lens`
 pass. Before editing a unit's branch, record `BASE` (`git rev-parse HEAD`) in the ledger.
 
 ### Stacked pull-request compatibility
@@ -119,7 +119,7 @@ Keep every ordered plan unit independently reviewable and compatible with GitHub
 For every feature, bug fix, refactor, or other production behavior change in every plan tier, use
 red-green-refactor:
 
-1. Write one focused test for the behavior that is missing or must change, by the `unit-tests`
+1. Write one focused test for the behavior that is missing or must change, by the `rs-unit-tests`
    skill.
 2. Run it and confirm it fails for the expected reason, not due to a typo or broken setup.
 3. Write the smallest production change that makes it pass.
@@ -181,17 +181,17 @@ After the last plan unit, review the result against the branch diff
 
 - **Lightweight plan** -- review the final diff yourself against its scope and focused validation.
   Make a lens pass only when a concrete finding escalates the work.
-- **Standard plan** -- make exactly one `correctness-lens` pass, using the correctness brief below.
+- **Standard plan** -- make exactly one `rs-correctness-lens` pass, using the correctness brief below.
 - **Full plan** -- make all three lens passes, one after another, each as a separate review pass you
   make yourself over `branch.diff`.
 
-- `correctness-lens` — broken call sites, deletions whose callers survive, behaviour that silently
+- `rs-correctness-lens` — broken call sites, deletions whose callers survive, behaviour that silently
   changed, error and state paths that differ from before.
-- `framework-lens` — is this the current correct idiom for the versions **actually installed** in
+- `rs-framework-lens` — is this the current correct idiom for the versions **actually installed** in
   this repo? Check the API surfaces the diff calls and the version constraints it assumes.
   Use Context7's `resolve-library-id` and `query-docs` when current external
   documentation is needed.
-- `guidance-compliance-lens` — did this change require updating `CLAUDE.md`, `AGENTS.md`, and
+- `rs-guidance-compliance-lens` — did this change require updating `CLAUDE.md`, `AGENTS.md`, and
   `.github/copilot-instructions.md` per this repo's own rule, and do those files still describe the
   code truthfully?
 
@@ -238,9 +238,9 @@ checkpoint.
      (`gh pr list --head <top-branch> --json number`), reuse that PR. Otherwise write its description
      file first (item 4), then run `gh pr create --base <base> --head <top-branch> --title "<plan title>" --body-file <file>`, adding
      `--draft` for a draft. The title is the plan's own title line without its leading `# Plan:`.
-4. Load the `pr-description` and `writing-for-people` skills. If `pr-description` is not installed, stop
+4. Load the `rs-pr-description` and `rs-writing-for-people` skills. If `rs-pr-description` is not installed, stop
    and report that it must be copied with this command; never write a body without it, because
-   `rs-gh-stack-merge` parses its `## Source` lines. Write each description by `pr-description`'s
+   `rs-gh-stack-merge` parses its `## Source` lines. Write each description by `rs-pr-description`'s
    **stack layer** variant for a stack, or its **single PR** variant for one PR, to a file in the
    scratchpad. Apply it with `gh pr edit <number> --body-file <file>` to a PR that exists; on a rerun
    this replaces the existing description. Supply, per unit:
@@ -257,7 +257,7 @@ checkpoint.
 5. Record in the ledger one `PR: <url> <sources>` line per pull request, then show each line, plus the
    final `gh stack view` for a stack.
 
-The step is done when every pull request has a body carrying all seven `pr-description` headings and a
+The step is done when every pull request has a body carrying all seven `rs-pr-description` headings and a
 non-empty `## Source` section. Never merge a PR, force-push, or rewrite commits here;
 `rs-gh-stack-merge` merges a stack.
 

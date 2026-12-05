@@ -1,29 +1,18 @@
 name: Harness Integrity
 
+# No paths filter: a hand-kept list went stale (it missed .github/agents and
+# named files that no longer exist), and the whole job takes about a minute.
 on:
   pull_request:
-    paths:
-      - ".claude/**"
-      - ".opencode/**"
-      - ".agents/**"
-      - ".github/skills/**"
-      - ".github/prompts/**"
-      - ".github/copilot/**"
-      - ".github/copilot-instructions.md"
-      - "AGENTS.md"
-      - "CLAUDE.md"
-      - "Makefile"
-      - "scripts/**"
-      - "ruff.toml"
-      - "docs/harness_logs/TEMPLATE.md"
-      - "ai_tools_notes.md"
+  push:
+    branches: [main]
 
 jobs:
   harness-integrity:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 

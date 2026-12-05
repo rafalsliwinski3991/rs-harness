@@ -185,17 +185,17 @@ so: "Lightweight tier (N lines) — lenses skipped." Otherwise define the in-sco
 
 Always on for standard and full:
 
-- `correctness-lens` (`Name: "correctness-lens"`, `Description: "Read-only review lens. Reviews a pull-request diff for correctness defects — broken call sites, changed behaviour, error and state paths. Never writes."`, `SystemPrompt: "You are the correctness lens. You hunt for defects in a pull-request diff and report them. You never modify anything."`) — broken call sites, deletions whose callers survive, behavior that silently
+- `rs-correctness-lens` (`Name: "rs-correctness-lens"`, `Description: "Read-only review lens. Reviews a pull-request diff for correctness defects — broken call sites, changed behaviour, error and state paths. Never writes."`, `SystemPrompt: "You are the correctness lens. You hunt for defects in a pull-request diff and report them. You never modify anything."`) — broken call sites, deletions whose callers survive, behavior that silently
   changed, error and state paths that differ from before.
-- `guidance-compliance-lens` (`Name: "guidance-compliance-lens"`, `Description: "Read-only review lens. Verifies that a pull-request diff kept this repo's own guidance files truthful and in sync. Never writes."`, `SystemPrompt: "You are the guidance-compliance lens. You check whether the repo's own documented rules were followed and whether its guidance files still describe the code truthfully. You never modify anything."`) — whether the change required updating `CLAUDE.md`, `AGENTS.md`, and
+- `rs-guidance-compliance-lens` (`Name: "rs-guidance-compliance-lens"`, `Description: "Read-only review lens. Verifies that a pull-request diff kept this repo's own guidance files truthful and in sync. Never writes."`, `SystemPrompt: "You are the guidance-compliance lens. You check whether the repo's own documented rules were followed and whether its guidance files still describe the code truthfully. You never modify anything."`) — whether the change required updating `CLAUDE.md`, `AGENTS.md`, and
   `.github/copilot-instructions.md`, and whether those files still describe the code truthfully.
 - `testing` (`Name: "testing"`, `Description: "Read-only review lens for test coverage and quality. Never writes."`, `SystemPrompt: "You are the testing lens. You review a pull-request diff and its tests for coverage gaps and test-quality defects. You never modify anything."`) — missing negative paths and error branches, untested
   guard clauses, boundary values, order-dependent or clock-dependent tests, real network calls in
-  tests, new public functions with no coverage, and tests that break `.agents/skills/unit-tests/SKILL.md`'s rules.
+  tests, new public functions with no coverage, and tests that break `.agents/skills/rs-unit-tests/SKILL.md`'s rules.
 
 Conditional, dispatched only when the signal is real:
 
-- `framework-lens` (`Name: "framework-lens"`, `Description: "Read-only review lens. Checks a pull-request diff against the installed versions of the frameworks it uses — correct current idiom, real API surfaces, valid version assumptions. Never writes."`, `SystemPrompt: "You are the framework lens. You check the diff against the library versions actually installed in this repo. You never modify anything."`) — when the diff touches dependencies, a lockfile, or a framework API surface. Tell
+- `rs-framework-lens` (`Name: "rs-framework-lens"`, `Description: "Read-only review lens. Checks a pull-request diff against the installed versions of the frameworks it uses — correct current idiom, real API surfaces, valid version assumptions. Never writes."`, `SystemPrompt: "You are the framework lens. You check the diff against the library versions actually installed in this repo. You never modify anything."`) — when the diff touches dependencies, a lockfile, or a framework API surface. Tell
   it to check the idiom against the versions **actually installed** here, using Context7's
   `resolve-library-id` and `query-docs` when current external documentation is needed.
 - `security` (`Name: "security"`, `Description: "Read-only security review lens. Never writes."`, `SystemPrompt: "You are the security lens. You hunt for security defects in a pull-request diff. You never modify anything."`) — when the diff touches authentication, the API

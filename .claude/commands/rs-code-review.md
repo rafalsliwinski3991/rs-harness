@@ -188,17 +188,17 @@ to **message its findings to the lead**. An idle notification carries no output.
 
 Always on for standard and full:
 
-- `correctness-lens` — broken call sites, deletions whose callers survive, behavior that silently
+- `rs-correctness-lens` — broken call sites, deletions whose callers survive, behavior that silently
   changed, error and state paths that differ from before.
-- `guidance-compliance-lens` — whether the change required updating `CLAUDE.md`, `AGENTS.md`, and
+- `rs-guidance-compliance-lens` — whether the change required updating `CLAUDE.md`, `AGENTS.md`, and
   `.github/copilot-instructions.md`, and whether those files still describe the code truthfully.
 - A `general-purpose` teammate named `testing` — missing negative paths and error branches, untested
   guard clauses, boundary values, order-dependent or clock-dependent tests, real network calls in
-  tests, new public functions with no coverage, and tests that break the `unit-tests` skill's rules.
+  tests, new public functions with no coverage, and tests that break the `rs-unit-tests` skill's rules.
 
 Conditional, dispatched only when the signal is real:
 
-- `framework-lens` — when the diff touches dependencies, a lockfile, or a framework API surface. Tell
+- `rs-framework-lens` — when the diff touches dependencies, a lockfile, or a framework API surface. Tell
   it to check the idiom against the versions **actually installed** here, using Context7's
   `resolve-library-id` and `query-docs` when current external documentation is needed.
 - A `general-purpose` teammate named `security` — when the diff touches authentication, the API

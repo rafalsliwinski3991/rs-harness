@@ -3,6 +3,7 @@ import subprocess
 import sys
 
 import pytest
+
 from harness_audit import report
 from harness_audit.findings import Finding
 

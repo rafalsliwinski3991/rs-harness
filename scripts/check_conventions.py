@@ -6,11 +6,16 @@ Run from the project root:
 
 Rule `test-sections`: every `test_*` function or method in a Python file under a
 `tests/` directory holds `# Arrange`, `# Act`, `# Assert` in that order, or
-`# Arrange` then `# Act + Assert` (the unit-tests skill's rule).
+`# Arrange` then `# Act + Assert` (the rs-unit-tests skill's rule).
 
 Rule `constant-placement`: a module-level assignment to an UPPER_SNAKE name after
 the module's first `def` or `class` is a finding, unless its value refers to a
 function or class the module defines above it (`LIMITS = Limits(...)`).
+
+Inside a git work tree the files are the ones git lists (tracked plus untracked,
+minus what `.gitignore` excludes), so virtualenvs and build output drop out on
+their own. Outside git the tree is walked, pruning hidden and skipped
+directories. A file that is not valid UTF-8 is reported and skipped.
 
 Today's offenders live in the baseline, one finding per line. The check fails on
 a finding the baseline does not list and on a baseline line that no longer
@@ -22,9 +27,12 @@ Stdlib only: CI may run this with a bare python3.
 import argparse
 import ast
 import io
+import os
 import re
+import subprocess
 import sys
 import tokenize
+from collections.abc import Iterator
 from pathlib import Path
 
 BASELINE = "scripts/conventions_baseline.txt"
@@ -41,6 +49,40 @@ def _skipped(rel: Path) -> bool:
     return any(
         dirs[i : i + len(skip)] == skip for skip in SKIP_PATHS for i in range(len(dirs))
     )
+
+
+def _git_python_files(root: Path) -> list[Path] | None:
+    """Python files git lists under root, or None when root is not in a work tree."""
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    names = {name for name in listed.decode("utf-8", "replace").split("\0") if name}
+    return [root / name for name in sorted(names) if name.endswith(".py")]
+
+
+def _walked_python_files(root: Path) -> Iterator[Path]:
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(
+            d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS
+        )
+        for name in sorted(filenames):
+            if name.endswith(".py"):
+                yield Path(dirpath) / name
+
+
+def _python_files(root: Path) -> Iterator[Path]:
+    listed = _git_python_files(root)
+    files = _walked_python_files(root) if listed is None else listed
+    for path in files:
+        rel = path.relative_to(root)
+        if path.is_file() and not _skipped(rel):
+            yield path
 
 
 def _comments_by_line(text: str) -> dict[int, str]:
@@ -112,11 +154,13 @@ def _constant_findings(rel: str, tree: ast.Module):
 def find(root: Path) -> list[str]:
     """Return every finding under root, sorted, with paths relative to root."""
     findings: list[str] = []
-    for path in root.rglob("*.py"):
+    for path in _python_files(root):
         rel_path = path.relative_to(root)
-        if _skipped(rel_path):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            print(f"skipped, not UTF-8: {rel_path.as_posix()}", file=sys.stderr)
             continue
-        text = path.read_text(encoding="utf-8")
         try:
             tree = ast.parse(text, filename=str(path))
         except SyntaxError:
