@@ -331,3 +331,64 @@ def test_an_unreadable_stage_gets_na_and_the_other_stages_keep_numbers(
     assert "| A — claude-code (2026-10-04 14:00–14:10) | 10 | n/a | n/a | n/a |" in text
     assert "| B — opencode (2026-10-04 14:00–14:10) | 10 | 15 | 5 | 0.5000 |" in text
     assert "metrics n/a for A — claude-code" in capsys.readouterr().out
+
+
+def test_claude_stages_get_na_rows_when_no_transcript_is_found(
+    tmp_path: Path, monkeypatch, capsys
+):
+    """Without --session the transcript is searched for; not finding one must not skip the run."""
+    # Arrange
+    empty = tmp_path / "projects"
+    empty.mkdir()
+    monkeypatch.setattr(log_metrics, "CLAUDE_PROJECTS", empty)
+    log = tmp_path / "l.md"
+    log.write_text(
+        HEADER.format(h="claude-code")
+        + "## A — claude-code (2026-10-04 14:00–14:10)\n"
+        + "## B — claude-code (2026-10-04 14:10–14:20)\n"
+    )
+
+    # Act
+    exit_code = log_metrics.main([str(log)])
+
+    # Assert
+    text = log.read_text()
+    out = capsys.readouterr().out
+    assert exit_code == 0
+    assert "| A — claude-code (2026-10-04 14:00–14:10) | 10 | n/a | n/a | n/a |" in text
+    assert "| B — claude-code (2026-10-04 14:10–14:20) | 10 | n/a | n/a | n/a |" in text
+    assert out.count("LookupError") == 2
+
+
+def test_a_failed_claude_row_is_retried_and_replaced_in_place(
+    tmp_path: Path, monkeypatch
+):
+    """An n/a row from an unreadable transcript must not stop a later run filling it in."""
+    # Arrange
+    heading = "A — claude-code (2026-10-04 14:00–14:10)"
+    projects = tmp_path / "projects"
+    transcripts = projects / log_metrics.encode_project_dir(str(Path.cwd()))
+    transcripts.mkdir(parents=True)
+    (transcripts / "s1.jsonl").write_text(
+        _record("m1", _iso("2026-10-04", "14:05"), 10, 5)
+    )
+    monkeypatch.setattr(log_metrics, "CLAUDE_PROJECTS", projects)
+    log = tmp_path / "l.md"
+    log.write_text(
+        HEADER.format(h="claude-code")
+        + f"## {heading}\n"
+        + "## C — copilot (2026-10-04 14:10–14:20)\n"
+        + "\n## Metrics\n\n"
+        + log_metrics.TABLE_HEAD
+        + f"| {heading} | 10 | n/a | n/a | n/a |\n"
+        + "| C — copilot (2026-10-04 14:10–14:20) | 10 | n/a | n/a | n/a |\n"
+    )
+
+    # Act
+    log_metrics.main([str(log), "--session", "s1"])
+
+    # Assert
+    text = log.read_text()
+    assert f"| {heading} | 10 | 15 | 5 | n/a |" in text
+    assert text.count(f"| {heading} |") == 1
+    assert "| C — copilot (2026-10-04 14:10–14:20) | 10 | n/a | n/a | n/a |" in text

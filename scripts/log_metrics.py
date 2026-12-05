@@ -4,8 +4,9 @@ Stage windows come from the log's own headings, tokens from the harness's
 records (Claude Code transcripts, OpenCode's SQLite database), so the model
 never writes a token number. A stage whose records cannot be read gets an
 `n/a` row and prints `metrics n/a for <stage>: <reason>`; the other stages keep
-their numbers. Every other expected failure prints `metrics skipped: <reason>`
-and exits 0: logging must never fail the command that runs it.
+their numbers, and the next run tries that stage again and replaces its row.
+Every other expected failure prints `metrics skipped: <reason>` and exits 0:
+logging must never fail the command that runs it.
 
 Usage: python3 scripts/log_metrics.py <log.md> [--session <id>]
 """
@@ -31,6 +32,9 @@ TABLE_HEAD = (
 )
 CLAUDE_PROJECTS = Path.home() / ".claude" / "projects"
 OPENCODE_DB = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
+# Harnesses with token records: their n/a rows mean a failed read, worth retrying.
+# Copilot and Antigravity keep none, so their n/a rows are final.
+RECORDED_HARNESSES = {"claude-code", "opencode"}
 
 
 @dataclass(frozen=True)
@@ -175,18 +179,37 @@ def opencode_usage(
         con.close()
 
 
+def _row_key(line: str) -> str:
+    return line.split("|")[1].strip()
+
+
 def existing_rows(text: str) -> dict[str, str]:
     block = METRICS_RE.search(text)
     rows: dict[str, str] = {}
     for line in (block.group(0) if block else "").splitlines():
         if line.startswith("| ") and not line.startswith("| Stage"):
-            rows[line.split("|")[1].strip()] = line
+            rows[_row_key(line)] = line
     return rows
 
 
+def _failed_read(stage: Stage, row: str) -> bool:
+    """A row whose tokens are n/a for a harness that keeps token records."""
+    cells = row.split("|")
+    return (
+        stage.harness in RECORDED_HARNESSES
+        and len(cells) > 3
+        and cells[3].strip() == "n/a"
+    )
+
+
 def pending_stages(text: str) -> list[Stage]:
+    """Stages with no row yet, and stages whose records could not be read before."""
     done = existing_rows(text)
-    return [s for s in parse_stages(text) if s.heading not in done]
+    return [
+        s
+        for s in parse_stages(text)
+        if s.heading not in done or _failed_read(s, done[s.heading])
+    ]
 
 
 def _row(stage: Stage, usage: tuple[int, int, float | None] | None) -> str:
@@ -230,7 +253,10 @@ def write_metrics(log: Path, text: str, new_rows: list[str], session: str) -> No
         sessions.append(f"Session: {session}")
     body = METRICS_RE.sub("", text).rstrip("\n")
     section = "\n\n## Metrics\n\n" + TABLE_HEAD
-    section += "\n".join([*existing_rows(text).values(), *new_rows])
+    rows = existing_rows(text)
+    for row in new_rows:
+        rows[_row_key(row)] = row  # a retried stage replaces its n/a row in place
+    section += "\n".join(rows.values())
     log.write_text(body + section + "\n\n" + "\n".join(sessions) + "\n")
 
 
@@ -246,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
             return _skip("log has no header with a known harness")
         pending = pending_stages(text)
         if not pending:
-            return _skip("no stage headings without a metrics row")
+            return _skip("no stage headings without a metrics row or to retry")
         # Each stage is read from the records of the harness that wrote it: the
         # header names only the harness that started the log. A failure is kept
         # to its own stage's row, so one unreadable source loses no other numbers.
