@@ -2,8 +2,10 @@
 
 Stage windows come from the log's own headings, tokens from the harness's
 records (Claude Code transcripts, OpenCode's SQLite database), so the model
-never writes a token number. Every expected failure prints `metrics skipped:
-<reason>` and exits 0: logging must never fail the command that runs it.
+never writes a token number. A stage whose records cannot be read gets an
+`n/a` row and prints `metrics n/a for <stage>: <reason>`; the other stages keep
+their numbers. Every other expected failure prints `metrics skipped: <reason>`
+and exits 0: logging must never fail the command that runs it.
 
 Usage: python3 scripts/log_metrics.py <log.md> [--session <id>]
 """
@@ -195,6 +197,23 @@ def _row(stage: Stage, usage: tuple[int, int, float | None] | None) -> str:
     return f"| {stage.heading} | {stage.minutes} | {total} | {out} | {cost_cell} |"
 
 
+def _stage_usage(
+    stage: Stage, claude_files: list[Path] | Exception, session: str | None
+) -> tuple[int, int, float | None] | None:
+    """Usage for one stage, or None (an n/a row) when its records cannot be read."""
+    try:
+        if stage.harness == "claude-code":
+            if isinstance(claude_files, Exception):
+                raise claude_files
+            return claude_usage(claude_files, stage)
+        if stage.harness == "opencode":
+            return opencode_usage(OPENCODE_DB, str(Path.cwd()), stage, session)
+        return None
+    except Exception as exc:  # noqa: BLE001 - one stage must not lose the others
+        print(f"metrics n/a for {stage.heading}: {type(exc).__name__}: {exc}")
+        return None
+
+
 def _skip(reason: str) -> int:
     print(f"metrics skipped: {reason}")
     return 0
@@ -229,26 +248,23 @@ def main(argv: list[str] | None = None) -> int:
         if not pending:
             return _skip("no stage headings without a metrics row")
         # Each stage is read from the records of the harness that wrote it: the
-        # header names only the harness that started the log.
+        # header names only the harness that started the log. A failure is kept
+        # to its own stage's row, so one unreadable source loses no other numbers.
         claude = [s for s in pending if s.harness == "claude-code"]
-        claude_files = (
-            claude_paths(args.log, min(s.start for s in claude), args.session)
-            if claude
+        claude_files: list[Path] | Exception = []
+        if claude:
+            try:
+                claude_files = claude_paths(
+                    args.log, min(s.start for s in claude), args.session
+                )
+            except Exception as exc:  # noqa: BLE001 - reported on each claude row
+                claude_files = exc
+        sessions = (
+            [claude_files[0].stem]
+            if isinstance(claude_files, list) and claude_files
             else []
         )
-        sessions = [claude_files[0].stem] if claude_files else []
-        rows = []
-        for s in pending:
-            if s.harness == "claude-code":
-                rows.append(_row(s, claude_usage(claude_files, s)))
-            elif s.harness == "opencode":
-                rows.append(
-                    _row(
-                        s, opencode_usage(OPENCODE_DB, str(Path.cwd()), s, args.session)
-                    )
-                )
-            else:
-                rows.append(_row(s, None))
+        rows = [_row(s, _stage_usage(s, claude_files, args.session)) for s in pending]
         if any(s.harness == "opencode" for s in pending):
             sessions.append(args.session or "opencode: latest overlapping")
         write_metrics(args.log, text, rows, ", ".join(sessions) or "n/a")

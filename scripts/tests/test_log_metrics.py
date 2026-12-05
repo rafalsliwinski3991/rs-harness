@@ -221,3 +221,34 @@ def test_antigravity_header_and_stage_write_na_usage_row(tmp_path: Path):
         "| Pre-flight — antigravity (2026-10-04 14:00–14:05) | 5 | n/a | n/a | n/a |"
         in log.read_text()
     )
+
+
+def test_an_unreadable_stage_gets_na_and_the_other_stages_keep_numbers(
+    tmp_path: Path, monkeypatch, capsys
+):
+    """A missing Claude transcript must not wipe the OpenCode stage's numbers."""
+
+    # Arrange
+    def ms(hm: str) -> int:
+        return int(_local("2026-10-04", hm).timestamp() * 1000)
+
+    db = tmp_path / "o.db"
+    _opencode_db(db, [("a", "top", None, ms("14:05"), {"i": 10, "o": 5, "cost": 0.5})])
+    monkeypatch.setattr(log_metrics, "OPENCODE_DB", db)
+    monkeypatch.setattr(log_metrics, "CLAUDE_PROJECTS", tmp_path / "no-transcripts")
+    log = tmp_path / "l.md"
+    log.write_text(
+        HEADER.format(h="opencode")
+        + "## A — claude-code (2026-10-04 14:00–14:10)\n"
+        + "## B — opencode (2026-10-04 14:00–14:10)\n"
+    )
+
+    # Act
+    exit_code = log_metrics.main([str(log), "--session", "top"])
+
+    # Assert
+    text = log.read_text()
+    assert exit_code == 0
+    assert "| A — claude-code (2026-10-04 14:00–14:10) | 10 | n/a | n/a | n/a |" in text
+    assert "| B — opencode (2026-10-04 14:00–14:10) | 10 | 15 | 5 | 0.5000 |" in text
+    assert "metrics n/a for A — claude-code" in capsys.readouterr().out
