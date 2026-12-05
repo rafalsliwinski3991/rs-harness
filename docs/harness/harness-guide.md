@@ -27,6 +27,18 @@ create commits or PRs. Read each workflow's prerequisites and approval gates
 before running it. Model identifiers, extensions, and MCP servers depend on the
 client and account; configure them for your environment.
 
+## User-invocable agents
+
+Copilot and OpenCode also ship agents you pick by hand in the chat's agent
+menu; no workflow calls them, and Claude Code has no counterpart.
+
+| Agent | Harnesses | Purpose |
+|---|---|---|
+| `rs-plan-auditor` | Copilot (`.github/agents/`), OpenCode (`.opencode/agent/`) | Read-only: check a plan in `docs/plans/` against the live code and explain its findings |
+| `rs-plan-explainer` | Copilot (`.github/agents/`) | Read-only: explain a plan's scope, tasks, and branch boundaries |
+
+In Claude Code, use `rs-improve-plan` and `rs-explain-plan` for the same jobs.
+
 ## Shared skills
 
 `.claude/skills/` is canonical. `make sync-copilot` regenerates
@@ -34,6 +46,14 @@ client and account; configure them for your environment.
 creates relative links in OpenCode and Antigravity without replacing their
 client-specific skill directories. `make inventory` checks that command ports
 and shared skills exist, not whether their bodies have equivalent meaning.
+
+## Installing and releasing
+
+`scripts/install.py <target>` installs or updates the harness in a project;
+the README describes what it writes, refuses and warns about. Releases are git
+tags `vX.Y.Z`: the installer records `git describe --tags` of this checkout,
+so an install between tags reads like `v1.0.0-3-ga69eeee`. Pre-prefix names the
+installer warns about live in `LEGACY_PATHS` in the script.
 
 ## Artifacts
 

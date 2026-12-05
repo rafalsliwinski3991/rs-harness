@@ -1,0 +1,16 @@
+# Dev tooling for the harness scripts. The scripts themselves are stdlib-only
+# and are copied into other projects, so this is not an installable package.
+[project]
+name = "rs-harness"
+version = "0"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.16.9",
+]
+
+[tool.uv]
+package = false

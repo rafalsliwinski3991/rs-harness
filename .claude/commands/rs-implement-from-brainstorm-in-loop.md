@@ -32,9 +32,9 @@ If your harness has a goal or stop-condition feature (Claude Code: `/goal <condi
 
 ## Step 3 — Branch and loop file
 
-If the `pr-description` skill is not installed, stop and report that it must be copied with this command; never write a PR body without it.
+If the `rs-pr-description` skill is not installed, stop and report that it must be copied with this command; never write a PR body without it.
 
-Stop and ask if the working tree has uncommitted changes or `loop/<slug>` already exists. Otherwise cut `loop/<slug>` from the approved base branch. Create the loop file with the approved table, the budget, the branch name, and an empty iteration log. Then make one empty seed commit (`git commit --allow-empty -m "Start loop: <slug>"`), push with `git push -u origin loop/<slug>`, and open one draft pull request. First write the body to a file in the scratchpad. The body is the `pr-description` skill's loop placeholder: work in progress plus the checklist table. Then run `gh pr create --draft --base <base> --head loop/<slug> --title "<the slice's goal, in a few words>" --body-file <file>`, where `<base>` is the approved base. Record its URL in the loop file. The draft PR belongs to the loop itself, not to the delivery choice in Step 2: review runs on it whether or not the user later asks for delivery.
+Stop and ask if the working tree has uncommitted changes or `loop/<slug>` already exists. Otherwise cut `loop/<slug>` from the approved base branch. Create the loop file with the approved table, the budget, the branch name, and an empty iteration log. Then make one empty seed commit (`git commit --allow-empty -m "Start loop: <slug>"`), push with `git push -u origin loop/<slug>`, and open one draft pull request. First write the body to a file in the scratchpad. The body is the `rs-pr-description` skill's loop placeholder: work in progress plus the checklist table. Then run `gh pr create --draft --base <base> --head loop/<slug> --title "<the slice's goal, in a few words>" --body-file <file>`, where `<base>` is the approved base. Record its URL in the loop file. The draft PR belongs to the loop itself, not to the delivery choice in Step 2: review runs on it whether or not the user later asks for delivery.
 
 Run every agent check once and log its result. Each should fail now. If one already passes, stop and ask the user to reword or drop it before Step 4; it cannot close the loop as is.
 
@@ -43,7 +43,7 @@ Run every agent check once and log its result. Each should fail now. If one alre
 Repeat until the exit test (item 6) passes:
 
 1. Pick the smallest slice that turns one unmet checklist item green.
-2. Red: write the failing test by the `unit-tests` skill and watch it fail.
+2. Red: write the failing test by the `rs-unit-tests` skill and watch it fail.
 3. Green: write the smallest code that passes it, then run the narrowest check that covers it.
 4. Gate: run the target repository's documented test and lint gates for each area touched. When they pass, commit. Log a suite that cannot run as not run, never as passed.
 5. Log the iteration: what changed, each new test's name and its failure line from item 2, and each check's command with its result.
@@ -55,8 +55,8 @@ Stop and report when the budget is spent, or when two consecutive iterations tur
 
 ## Step 5 — Close
 
-1. Push so the draft PR carries every iteration. Load the `pr-description` and `writing-for-people` skills and replace the placeholder with the loop variant's full body, built from the loop file and `git diff <base>...HEAD`, applied with `gh pr edit <url> --body-file <file>`. Then run `/rs-code-review` on it, fix the findings it posts — each arrives as a PR comment: apply it with the loop's red-green workflow, or hand it to `/rs-address-feedback` — and re-run every checklist check.
+1. Push so the draft PR carries every iteration. Load the `rs-pr-description` and `rs-writing-for-people` skills and replace the placeholder with the loop variant's full body, built from the loop file and `git diff <base>...HEAD`, applied with `gh pr edit <url> --body-file <file>`. Then run `/rs-code-review` on it, fix the findings it posts — each arrives as a PR comment: apply it with the loop's red-green workflow, or hand it to `/rs-address-feedback` — and re-run every checklist check.
 2. Update `CLAUDE.md` when the application codebase changed, as it requires.
-3. Re-run the Step 4 gate, then commit the review fixes and any `CLAUDE.md` change. Ask the user to confirm each user check again against this committed version. Push, then refresh the description by the `pr-description` loop variant: Evidence from the checks re-run here, "Review findings" from the `/rs-code-review` findings and what was done with each.
+3. Re-run the Step 4 gate, then commit the review fixes and any `CLAUDE.md` change. Ask the user to confirm each user check again against this committed version. Push, then refresh the description by the `rs-pr-description` loop variant: Evidence from the checks re-run here, "Review findings" from the `/rs-code-review` findings and what was done with each.
 4. When the user asked for delivery, verify the tree is clean and mark the draft pull request ready for review against the chosen base.
 5. Report: the checklist table with evidence, the branch, the pull request URL.
