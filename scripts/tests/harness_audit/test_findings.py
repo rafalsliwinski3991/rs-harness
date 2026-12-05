@@ -170,8 +170,9 @@ def test_schema_matches_the_code():
 def test_prompt_names_every_kind():
     # Arrange
     prompt = (Path(findings.__file__).parent / "prompt.md").read_text()
+    # Act
     collapsed = " ".join(prompt.split())
-    # Act / Assert
+    # Assert
     for marker in ("1. **", "2. **", "3. **", "4. **", "5. **", "6. **"):
         assert marker in collapsed
     assert "Read shared skills only under `.claude/skills/`" in collapsed

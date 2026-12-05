@@ -19,29 +19,53 @@ def _iso(day: str, hm: str) -> str:
 
 
 def test_heading_accepts_en_dash_and_hyphen_and_rejects_no_window():
-    a = log_metrics.parse_stages(
-        "## Pre-flight — claude-code (2026-10-04 14:02–14:09)\n"
-    )
-    b = log_metrics.parse_stages(
-        "## Pre-flight — claude-code (2026-10-04 14:02-14:09)\n"
-    )
+    # Arrange
+    en_dash = "## Pre-flight — claude-code (2026-10-04 14:02–14:09)\n"
+    hyphen = "## Pre-flight — claude-code (2026-10-04 14:02-14:09)\n"
+    no_window = "## Pre-flight — claude-code\n"
+
+    # Act
+    a = log_metrics.parse_stages(en_dash)
+    b = log_metrics.parse_stages(hyphen)
+    none = log_metrics.parse_stages(no_window)
+
+    # Assert
     assert len(a) == len(b) == 1
-    assert log_metrics.parse_stages("## Pre-flight — claude-code\n") == []
+    assert none == []
 
 
 def test_midnight_rollover_is_twenty_minutes():
-    (stage,) = log_metrics.parse_stages("## X — opencode (2026-10-04 23:50–00:10)\n")
+    # Arrange
+    heading = "## X — opencode (2026-10-04 23:50–00:10)\n"
+
+    # Act
+    (stage,) = log_metrics.parse_stages(heading)
+
+    # Assert
     assert stage.minutes == 20
     assert stage.end.day == 5
 
 
 def test_window_includes_whole_closing_minute():
-    (stage,) = log_metrics.parse_stages("## X — opencode (2026-10-04 14:00–14:09)\n")
+    # Arrange
+    heading = "## X — opencode (2026-10-04 14:00–14:09)\n"
+
+    # Act
+    (stage,) = log_metrics.parse_stages(heading)
+
+    # Assert
     assert stage.start <= _local("2026-10-04", "14:09").replace(second=45) <= stage.end
 
 
 def test_project_dir_encoder():
-    assert log_metrics.encode_project_dir("/a/.b_c") == "-a--b-c"
+    # Arrange
+    cwd = "/a/.b_c"
+
+    # Act
+    encoded = log_metrics.encode_project_dir(cwd)
+
+    # Assert
+    assert encoded == "-a--b-c"
 
 
 def _record(mid: str, ts: str, inp: int, out: int) -> str:
@@ -59,6 +83,7 @@ def _record(mid: str, ts: str, inp: int, out: int) -> str:
 def test_claude_dedupes_message_id_excludes_outside_and_includes_subagent(
     tmp_path: Path,
 ):
+    # Arrange
     inside = _iso("2026-10-04", "14:05")
     outside = _iso("2026-10-04", "15:30")
     main = tmp_path / "s1.jsonl"
@@ -76,7 +101,11 @@ def test_claude_dedupes_message_id_excludes_outside_and_includes_subagent(
     sub.mkdir(parents=True)
     (sub / "agent-a.jsonl").write_text(_record("m3", inside, 7, 3))
     (stage,) = log_metrics.parse_stages("## X — claude-code (2026-10-04 14:00–14:10)\n")
+
+    # Act
     total, out, _ = log_metrics.claude_usage([main, *sub.glob("*.jsonl")], stage)
+
+    # Assert
     assert (total, out) == (15 + 10, 5 + 3)
 
 
@@ -120,6 +149,7 @@ def _opencode_db(
 
 
 def test_opencode_includes_child_excludes_outside(tmp_path: Path):
+    # Arrange
     def ms(hm: str) -> int:
         return int(_local("2026-10-04", hm).timestamp() * 1000)
 
@@ -133,40 +163,67 @@ def test_opencode_includes_child_excludes_outside(tmp_path: Path):
         ],
     )
     (stage,) = log_metrics.parse_stages("## X — opencode (2026-10-04 14:00–14:10)\n")
+
+    # Act
     total, out, cost = log_metrics.opencode_usage(db, "/repo", stage, None)
+
+    # Assert
     assert (total, out, cost) == (20, 6, 0.75)
 
 
 def test_existing_metrics_row_kept_and_repeated_stage_gets_own_row(tmp_path: Path):
+    # Arrange
     log = tmp_path / "l.md"
-    log.write_text(
-        HEADER.format(h="copilot")
-        + "## Pre-flight — copilot (2026-10-04 14:00–14:05)\n"
-        "## Pre-flight — copilot (2026-10-05 10:00–10:05)\n"
-    )
-    log_metrics.main([str(log)])
-    assert "n/a | n/a | n/a" in log.read_text()
     log.write_text(
         HEADER.format(h="claude-code") + "## A — claude-code (2026-10-04 14:00–14:05)\n"
         "\n## Metrics\n\n| Stage | Minutes | Tokens (all) | Output tokens | Cost |\n|---|---|---|---|---|\n"
         "| A — claude-code (2026-10-04 14:00–14:05) | 5 | 1 | 1 | n/a |\n"
         "\n## A — claude-code (2026-10-05 10:00–10:05)\n"
     )
+
+    # Act
     rows = log_metrics.existing_rows(log.read_text())
+    pending = log_metrics.pending_stages(log.read_text())
+
+    # Assert
     assert len(rows) == 1
-    assert log_metrics.pending_stages(log.read_text()) and log_metrics.pending_stages(
-        log.read_text()
-    )[0].heading.endswith("2026-10-05 10:00–10:05)")
+    assert len(pending) == 1
+    assert pending[0].heading.endswith("2026-10-05 10:00–10:05)")
+
+
+def test_a_stage_repeated_under_one_heading_name_writes_a_row_for_each(
+    tmp_path: Path,
+):
+    # Arrange
+    log = tmp_path / "l.md"
+    log.write_text(
+        HEADER.format(h="copilot")
+        + "## Pre-flight — copilot (2026-10-04 14:00–14:05)\n"
+        "## Pre-flight — copilot (2026-10-05 10:00–10:05)\n"
+    )
+
+    # Act
+    log_metrics.main([str(log)])
+
+    # Assert
+    assert log.read_text().count("n/a | n/a | n/a") == 2
 
 
 def test_missing_header_exits_zero(tmp_path: Path, capsys):
+    # Arrange
     log = tmp_path / "l.md"
     log.write_text("# no header\n")
-    assert log_metrics.main([str(log)]) == 0
+
+    # Act
+    exit_code = log_metrics.main([str(log)])
+
+    # Assert
+    assert exit_code == 0
     assert "metrics skipped" in capsys.readouterr().out
 
 
 def test_records_without_message_id_are_all_counted(tmp_path: Path):
+    # Arrange
     ts = _iso("2026-10-04", "14:05")
     usage = {"input_tokens": 3, "output_tokens": 1}
     rec = json.dumps(
@@ -175,31 +232,53 @@ def test_records_without_message_id_are_all_counted(tmp_path: Path):
     f = tmp_path / "s.jsonl"
     f.write_text(rec + "\n" + rec)
     (stage,) = log_metrics.parse_stages("## X — claude-code (2026-10-04 14:00–14:10)\n")
-    assert log_metrics.claude_usage([f], stage)[0] == 8
+
+    # Act
+    total, _, _ = log_metrics.claude_usage([f], stage)
+
+    # Assert
+    assert total == 8
 
 
 def test_metrics_heading_at_end_without_newline_is_replaced_once():
+    # Arrange
     text = "## A — copilot (2026-10-04 14:00–14:05)\n\n## Metrics"
-    assert log_metrics.METRICS_RE.sub("", text).count("## Metrics") == 0
+
+    # Act
+    stripped = log_metrics.METRICS_RE.sub("", text)
+
+    # Assert
+    assert stripped.count("## Metrics") == 0
 
 
 def test_stage_from_another_harness_is_not_read_from_this_harness_records(
     tmp_path: Path,
 ):
+    # Arrange
     log = tmp_path / "l.md"
     log.write_text(
         HEADER.format(h="opencode") + "## A — copilot (2026-10-04 14:00–14:05)\n"
     )
-    assert log_metrics.main([str(log)]) == 0
+
+    # Act
+    exit_code = log_metrics.main([str(log)])
+
+    # Assert
+    assert exit_code == 0
     assert "| 5 | n/a | n/a | n/a |" in log.read_text()
 
 
 def test_rerun_does_not_repeat_session_line(tmp_path: Path):
+    # Arrange
     log = tmp_path / "l.md"
     text = HEADER.format(h="opencode") + "## A — copilot (2026-10-04 14:00–14:05)\n"
     log.write_text(text)
     log_metrics.write_metrics(log, text, ["| row |"], "s1")
+
+    # Act
     log_metrics.write_metrics(log, log.read_text(), ["| row2 |"], "s1")
+
+    # Assert
     assert log.read_text().count("Session: s1") == 1
 
 
