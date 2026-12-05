@@ -6,28 +6,34 @@ review, feedback, and pull-request workflows.
 
 ## Install in a project
 
-1. Clone this repository and compare the files below with the target project.
-   Merge files deliberately; do not overwrite existing project instructions,
-   agent settings, commands, skills, or scripts.
-2. Copy the desired harness files:
-   - Claude Code: `.claude/commands/`, `.claude/agents/`, `.claude/skills/`.
-   - OpenCode: `.opencode/command/`, `.opencode/agent/`,
-     `.opencode/agents/`, `.opencode/skills/`, and `.claude/skills/`.
-   - Copilot: `.github/prompts/`, `.github/agents/`, `.github/skills/`, and
-     `.claude/skills/`. Copilot CLI command skills read the matching files in
-     `.github/prompts/`.
-   - Antigravity: `.agents/skills/` and `.claude/skills/`.
-   `rs-implement-plan` and `rs-implement-from-brainstorm-in-loop` write PR bodies with the
-   `rs-pr-description` skill and stop without it, so copy that skill with either command.
-3. Preserve the symlinks in `.opencode/skills/` and `.agents/skills/`; their
-   targets are relative to the project root. Copy `scripts/log_metrics.py` and
-   `docs/harness_logs/TEMPLATE.md` for workflows that write run logs.
-   Copy `scripts/check_conventions.py` to check test sections and constant
-   placement, then run `python3 scripts/check_conventions.py --write-baseline`
-   once to record the project's current offenders.
-4. Keep the target project's own `CLAUDE.md` and `AGENTS.md`. The workflows
-   rely on its instructions for validation commands, naming, and generated
-   files. Ignore generated run logs and local agent settings in the target.
+1. Commit or stash your work in the target project, then run the installer
+   from a checkout of this repository:
+
+   ```sh
+   python3 scripts/install.py ../my-project
+   python3 scripts/install.py ../my-project --only claude,copilot
+   ```
+
+   `--only` takes any of `claude`, `opencode`, `copilot`, `antigravity`
+   (default: all four). Shared skills in `.claude/skills/`,
+   `scripts/log_metrics.py`, `scripts/check_conventions.py` and
+   `docs/harness_logs/TEMPLATE.md` are always installed.
+2. Review the result with `git diff` in the target. Harness files (every
+   `rs-*` command, skill and agent) that differ are **overwritten without a
+   backup**; git is the way back, which is why the installer refuses a target
+   outside git or with uncommitted changes unless you pass `--force`. The
+   target's own `CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`
+   are never written: the workflows read them for the project's validation
+   commands, naming and generated files.
+3. Act on the warnings. Nothing is deleted: `rs-*` files this version no
+   longer ships, and copies under their names from before the `rs-` prefix
+   (`unit-tests`, `correctness-lens`, …), are listed for you to remove.
+4. Commit the result. On a first install the installer also writes
+   `scripts/conventions_baseline.txt` with the project's current
+   `check_conventions.py` offenders, appends an `# rs-harness` block to
+   `.gitignore` for run logs, brainstorms, plans and local agent settings, and
+   records the harness version (`git describe` of this checkout) in
+   `.rs-harness-version`. Rerun the installer to update.
 5. Configure the integrations used by your workflows. Some commands need the
    `gh` CLI and its `stack` extension, Context7, Tavily, Asana, or Aikido.
    Missing integrations are not installed or authenticated by this repository.

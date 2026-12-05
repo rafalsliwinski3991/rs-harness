@@ -47,6 +47,14 @@ creates relative links in OpenCode and Antigravity without replacing their
 client-specific skill directories. `make inventory` checks that command ports
 and shared skills exist, not whether their bodies have equivalent meaning.
 
+## Installing and releasing
+
+`scripts/install.py <target>` installs or updates the harness in a project;
+the README describes what it writes, refuses and warns about. Releases are git
+tags `vX.Y.Z`: the installer records `git describe --tags` of this checkout,
+so an install between tags reads like `v1.0.0-3-ga69eeee`. Pre-prefix names the
+installer warns about live in `LEGACY_PATHS` in the script.
+
 ## Artifacts
 
 Workflows write brainstorms to `docs/brainstorming/`, plans to `docs/plans/`,

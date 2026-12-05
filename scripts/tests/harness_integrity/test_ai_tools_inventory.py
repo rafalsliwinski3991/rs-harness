@@ -18,13 +18,13 @@ def _complete_tree(root: Path) -> None:
         ".github/prompts/rs-foo.prompt.md",
         ".github/skills/rs-foo/SKILL.md",
         ".agents/skills/rs-foo/SKILL.md",
-        ".claude/skills/bar/SKILL.md",
-        ".github/skills/bar/SKILL.md",
+        ".claude/skills/rs-bar/SKILL.md",
+        ".github/skills/rs-bar/SKILL.md",
     )
     (root / ".opencode/skills").mkdir(parents=True)
-    (root / ".opencode/skills/bar").symlink_to("../../.claude/skills/bar")
+    (root / ".opencode/skills/rs-bar").symlink_to("../../.claude/skills/rs-bar")
     (root / ".agents/skills").mkdir(parents=True, exist_ok=True)
-    (root / ".agents/skills/bar").symlink_to("../../.claude/skills/bar")
+    (root / ".agents/skills/rs-bar").symlink_to("../../.claude/skills/rs-bar")
 
 
 def test_complete_tree_has_nothing_missing(tmp_path):
@@ -62,16 +62,16 @@ def test_dangling_skill_link_is_reported(tmp_path):
     """A broken symlink under .opencode/skills or .agents/skills counts as missing."""
     # Arrange
     _complete_tree(tmp_path)
-    (tmp_path / ".opencode/skills/bar").unlink()
-    (tmp_path / ".opencode/skills/bar").symlink_to("../../.claude/skills/gone")
-    (tmp_path / ".agents/skills/bar").unlink()
-    (tmp_path / ".agents/skills/bar").symlink_to("../../.claude/skills/gone")
+    (tmp_path / ".opencode/skills/rs-bar").unlink()
+    (tmp_path / ".opencode/skills/rs-bar").symlink_to("../../.claude/skills/gone")
+    (tmp_path / ".agents/skills/rs-bar").unlink()
+    (tmp_path / ".agents/skills/rs-bar").symlink_to("../../.claude/skills/gone")
 
     # Act
     missing = ai_tools_inventory.find_missing(tmp_path)
 
     # Assert
-    assert missing == [".opencode/skills/bar", ".agents/skills/bar"]
+    assert missing == [".opencode/skills/rs-bar", ".agents/skills/rs-bar"]
 
 
 def test_a_skill_missing_all_ports_is_reported(tmp_path):
@@ -89,3 +89,16 @@ def test_a_skill_missing_all_ports_is_reported(tmp_path):
         ".github/skills/new-skill",
         ".agents/skills/new-skill",
     ]
+
+
+def test_a_harness_entry_without_the_rs_prefix_is_reported(tmp_path):
+    """The installer tells harness files from the project's own by the rs- prefix."""
+    # Arrange
+    _complete_tree(tmp_path)
+    _touch(tmp_path, ".claude/agents/reviewer.md")
+
+    # Act
+    unprefixed = ai_tools_inventory.find_unprefixed(tmp_path)
+
+    # Assert
+    assert unprefixed == [".claude/agents/reviewer.md"]
