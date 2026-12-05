@@ -2,9 +2,12 @@
 
 Stage windows come from the log's own headings, tokens from the harness's
 records (Claude Code transcripts, OpenCode's SQLite database), so the model
-never writes a token number. A stage whose records cannot be read gets an
-`n/a` row and prints `metrics n/a for <stage>: <reason>`; the other stages keep
-their numbers, and the next run tries that stage again and replaces its row.
+never writes a token number. A stage whose records cannot be read, or hold no
+message inside the stage's window, gets an `n/a` row and prints
+`metrics n/a for <stage>: <reason>`; the other stages keep their numbers, and
+the next run tries that stage again and replaces its row. An empty window
+means the wrong records were read (a retry from a later session reads that
+session's transcript), so it is never written as zero tokens.
 Every other expected failure prints `metrics skipped: <reason>` and exits 0:
 logging must never fail the command that runs it.
 
@@ -80,9 +83,13 @@ def _ts(value: str) -> datetime:
 
 
 def claude_usage(paths: list[Path], stage: Stage) -> tuple[int, int, None]:
-    """Sum usage of assistant messages in the window, once per message id."""
+    """Sum usage of assistant messages in the window, once per message id.
+
+    Raises LookupError when no message falls in the window: those records are
+    not this stage's, and zero would be a wrong number rather than a missing one.
+    """
     seen: set[str] = set()
-    total = out = 0
+    total = out = counted = 0
     for path in paths:
         for line in path.read_text().splitlines():
             try:
@@ -99,8 +106,11 @@ def claude_usage(paths: list[Path], stage: Stage) -> tuple[int, int, None]:
                 continue
             if mid is not None:
                 seen.add(mid)
+            counted += 1
             out += usage.get("output_tokens", 0)
             total += total_tokens(usage)
+    if not counted:
+        raise LookupError(f"no assistant message in the window in {paths[0].name}")
     return total, out, None
 
 
@@ -150,7 +160,7 @@ def opencode_usage(
             r[0]
             for r in con.execute("select id from session where parent_id=?", (session,))
         ]
-        total = out = 0
+        total = out = counted = 0
         cost = 0.0
         marks = ",".join("?" * len(ids))
         for (data,) in con.execute(
@@ -161,6 +171,7 @@ def opencode_usage(
             msg = json.loads(data)
             if msg.get("role") != "assistant":
                 continue
+            counted += 1
             t = msg.get("tokens", {})
             cache = t.get("cache", {})
             total += sum(
@@ -174,6 +185,11 @@ def opencode_usage(
             )
             out += t.get("output", 0) + t.get("reasoning", 0)
             cost += msg.get("cost", 0) or 0
+        if not counted:
+            # As in claude_usage: an empty window is the wrong session, not zero tokens.
+            raise LookupError(
+                f"no assistant message in the window in session {session}"
+            )
         return total, out, cost
     finally:
         con.close()

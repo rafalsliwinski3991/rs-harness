@@ -3,6 +3,8 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 import log_metrics
 
 HEADER = "---\nharness: {h}\nstarted: 2026-10-04T14:00:00+00:00\n---\n"
@@ -392,3 +394,62 @@ def test_a_failed_claude_row_is_retried_and_replaced_in_place(
     assert f"| {heading} | 10 | 15 | 5 | n/a |" in text
     assert text.count(f"| {heading} |") == 1
     assert "| C — copilot (2026-10-04 14:10–14:20) | 10 | n/a | n/a | n/a |" in text
+
+
+def test_a_claude_window_with_no_messages_is_unreadable_not_zero(tmp_path: Path):
+    """Records with nothing in the stage's window belong to another session; zero would be a lie."""
+    # Arrange
+    transcript = tmp_path / "s2.jsonl"
+    transcript.write_text(_record("m1", _iso("2026-10-05", "09:00"), 10, 5))
+    (stage,) = log_metrics.parse_stages("## X — claude-code (2026-10-04 14:00–14:10)\n")
+
+    # Act + Assert
+    with pytest.raises(LookupError, match="no assistant message in the window"):
+        log_metrics.claude_usage([transcript], stage)
+
+
+def test_an_opencode_window_with_no_messages_is_unreadable_not_zero(tmp_path: Path):
+    """A --session that names the wrong OpenCode session must give n/a, not zero tokens."""
+    # Arrange
+    outside = int(_local("2026-10-04", "15:30").timestamp() * 1000)
+    db = tmp_path / "o.db"
+    _opencode_db(db, [("a", "top", None, outside, {"i": 10, "o": 5, "cost": 0.5})])
+    (stage,) = log_metrics.parse_stages("## X — opencode (2026-10-04 14:00–14:10)\n")
+
+    # Act + Assert
+    with pytest.raises(LookupError, match="no assistant message in the window"):
+        log_metrics.opencode_usage(db, "/repo", stage, "top")
+
+
+def test_a_retry_from_a_later_session_keeps_the_na_row_and_stays_retryable(
+    tmp_path: Path, monkeypatch
+):
+    """A retry that reads a later session's transcript once turned n/a into a final 0."""
+    # Arrange
+    heading = "A — claude-code (2026-10-04 14:00–14:10)"
+    na_row = f"| {heading} | 10 | n/a | n/a | n/a |"
+    projects = tmp_path / "projects"
+    transcripts = projects / log_metrics.encode_project_dir(str(Path.cwd()))
+    transcripts.mkdir(parents=True)
+    (transcripts / "s2.jsonl").write_text(
+        _record("m2", _iso("2026-10-05", "09:00"), 99, 9)
+    )
+    monkeypatch.setattr(log_metrics, "CLAUDE_PROJECTS", projects)
+    log = tmp_path / "l.md"
+    log.write_text(
+        HEADER.format(h="claude-code")
+        + f"## {heading}\n"
+        + "\n## Metrics\n\n"
+        + log_metrics.TABLE_HEAD
+        + na_row
+        + "\n"
+    )
+
+    # Act
+    log_metrics.main([str(log), "--session", "s2"])
+
+    # Assert
+    text = log.read_text()
+    assert na_row in text
+    assert text.count(f"| {heading} |") == 1
+    assert [s.heading for s in log_metrics.pending_stages(text)] == [heading]
