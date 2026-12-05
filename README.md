@@ -29,8 +29,8 @@ review, feedback, and pull-request workflows.
    rely on its instructions for validation commands, naming, and generated
    files. Ignore generated run logs and local agent settings in the target.
 5. Configure the integrations used by your workflows. Some commands need the
-   `gh` CLI and its `stack` extension, Context7, Asana, or Aikido. Missing
-   integrations are not installed or authenticated by this repository.
+   `gh` CLI and its `stack` extension, Context7, Tavily, Asana, or Aikido.
+   Missing integrations are not installed or authenticated by this repository.
 
 Copilot CLI also discovers `.claude/skills/`. Trust the project and reload the
 session after installation.

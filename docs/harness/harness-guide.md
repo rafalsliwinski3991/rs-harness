@@ -27,6 +27,18 @@ create commits or PRs. Read each workflow's prerequisites and approval gates
 before running it. Model identifiers, extensions, and MCP servers depend on the
 client and account; configure them for your environment.
 
+## User-invocable agents
+
+Copilot and OpenCode also ship agents you pick by hand in the chat's agent
+menu; no workflow calls them, and Claude Code has no counterpart.
+
+| Agent | Harnesses | Purpose |
+|---|---|---|
+| `plan-auditor` | Copilot (`.github/agents/`), OpenCode (`.opencode/agent/`) | Read-only: check a plan in `docs/plans/` against the live code and explain its findings |
+| `plan-explainer` | Copilot (`.github/agents/`) | Read-only: explain a plan's scope, tasks, and branch boundaries |
+
+In Claude Code, use `rs-improve-plan` and `rs-explain-plan` for the same jobs.
+
 ## Shared skills
 
 `.claude/skills/` is canonical. `make sync-copilot` regenerates
