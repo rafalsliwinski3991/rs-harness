@@ -270,3 +270,119 @@ def test_an_unknown_harness_name_is_rejected(capsys):
     assert (
         "choose from claude, opencode, copilot, antigravity" in capsys.readouterr().err
     )
+
+
+@pytest.mark.parametrize("force", [False, True], ids=["default", "with --force"])
+def test_a_directory_where_a_harness_file_goes_is_refused_and_kept(
+    source: Path, target: Path, force: bool
+):
+    """The installer never deletes, so a project directory in the way stops it."""
+    # Arrange
+    _write(target, ".claude/commands/rs-cmd.md/keep.txt", "project file\n")
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=r"\.claude/commands/rs-cmd\.md"):
+        install.install(source, target, ALL_HARNESSES, force=force)
+    assert (target / ".claude/commands/rs-cmd.md/keep.txt").exists()
+    assert not (target / ".claude/agents").exists()
+
+
+def test_a_file_on_the_path_to_a_harness_file_is_refused(source: Path, target: Path):
+    """A file named like a skill folder cannot hold the skill and must not be removed."""
+    # Arrange
+    _write(target, ".claude/skills/rs-skill", "project file\n")
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=r"\.claude/skills/rs-skill"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert (target / ".claude/skills/rs-skill").read_text() == "project file\n"
+
+
+def test_an_ignored_file_in_the_way_is_refused_and_kept(source: Path, target: Path):
+    """git status stays clean over an ignored file, and git has no copy to restore it."""
+    # Arrange
+    _write(target, ".gitignore", "scripts/log_metrics.py\n")
+    _commit_all(target)
+    _write(target, "scripts/log_metrics.py", "project's own metrics\n")
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="scripts/log_metrics.py"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert (target / "scripts/log_metrics.py").read_text() == "project's own metrics\n"
+    assert not (target / ".claude").exists()
+
+
+def test_force_overwrites_an_ignored_file(source: Path, target: Path):
+    """--force is the user accepting that git cannot bring the file back."""
+    # Arrange
+    _write(target, ".gitignore", "scripts/log_metrics.py\n")
+    _commit_all(target)
+    _write(target, "scripts/log_metrics.py", "project's own metrics\n")
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=True)
+
+    # Assert
+    assert (target / "scripts/log_metrics.py").read_text() == "# metrics\n"
+
+
+def test_an_ignored_version_file_that_differs_is_refused(source: Path, target: Path):
+    """The version file is a planned write too, so it gets the same protection."""
+    # Arrange
+    _write(target, ".gitignore", f"{install.VERSION_FILE}\n")
+    _commit_all(target)
+    _write(target, install.VERSION_FILE, "hand-written note\n")
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=install.VERSION_FILE):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert (target / install.VERSION_FILE).read_text() == "hand-written note\n"
+
+
+def test_untracked_work_hidden_by_local_git_config_is_still_refused(
+    source: Path, target: Path
+):
+    """status.showUntrackedFiles=no must not make a dirty project look clean."""
+    # Arrange
+    _git(target, "config", "status.showUntrackedFiles", "no")
+    _write(target, "notes.txt", "work in progress\n")
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="uncommitted changes"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+
+
+def test_a_failing_git_status_is_refused(source: Path, target: Path, monkeypatch):
+    """A status that errors says nothing about the tree, so it must not read as clean."""
+    # Arrange
+    real_git = install._git
+
+    def failing_status(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+        if args[0] == "status":
+            return subprocess.CompletedProcess(args, 128, "", "fatal: index broken\n")
+        return real_git(cwd, *args)
+
+    monkeypatch.setattr(install, "_git", failing_status)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="fatal: index broken"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert not (target / ".claude").exists()
+
+
+def test_a_rerun_rewrites_nothing_including_links_to_skill_folders(
+    source: Path, target: Path, capsys
+):
+    """An update with nothing new must leave the project clean, links included."""
+    # Arrange
+    install.install(source, target, ALL_HARNESSES, force=False)
+    _commit_all(target)
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    assert "0 of " in capsys.readouterr().out

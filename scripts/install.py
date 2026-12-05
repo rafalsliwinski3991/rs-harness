@@ -4,13 +4,19 @@ Run from anywhere, with this repository's copy of the script:
 
     python3 scripts/install.py <target> [--only claude,opencode,copilot,antigravity] [--force]
 
-The target must be a git work tree with no uncommitted changes (`--force` skips
-both checks), because git is the only way back: harness files that differ are
-overwritten without a backup. The target's own instructions (`CLAUDE.md`,
-`AGENTS.md`, `.github/copilot-instructions.md`) and every file outside the
-harness paths below are never written. Nothing is deleted: harness files the
-target still has but this version no longer ships, and copies left under their
-names from before the `rs-` prefix, are listed for you to remove.
+The target must be a git work tree with no uncommitted changes, because git is
+the only way back: harness files that differ are overwritten without a backup.
+Every planned write is checked before the first one, and the install stops,
+writing nothing, when a destination that differs is not tracked by git (an
+ignored or untracked file git could not restore). `--force` lifts these three
+checks. A directory, or a file on the way, where a harness file goes stops the
+install even with `--force`, since replacing it would delete project files.
+
+The target's own instructions (`CLAUDE.md`, `AGENTS.md`,
+`.github/copilot-instructions.md`) and every file outside the harness paths
+below are never written. Nothing is deleted: harness files the target still has
+but this version no longer ships, and copies left under their names from before
+the `rs-` prefix, are listed for you to remove.
 
 The script also records the harness version in `.rs-harness-version`, writes a
 conventions baseline when the target has none, and appends an `# rs-harness`
@@ -128,7 +134,14 @@ def check_target(target: Path, force: bool) -> None:
             f"{target} is not a git work tree, so an overwrite could not be undone; "
             "use --force to install anyway"
         )
-    if _git(target, "status", "--porcelain").stdout.strip():
+    # --untracked-files=all: a local status.showUntrackedFiles=no must not hide work.
+    status = _git(target, "status", "--porcelain", "--untracked-files=all")
+    if status.returncode != 0:
+        raise InstallRefused(
+            f"git status failed in {target}, so its changes are unknown: "
+            f"{status.stderr.strip()}"
+        )
+    if status.stdout.strip():
         raise InstallRefused(
             f"{target} has uncommitted changes; commit or stash them, "
             "or use --force to install anyway"
@@ -176,10 +189,69 @@ def _same(src: Path, dest: Path) -> bool:
     return dest.is_file() and filecmp.cmp(src, dest, shallow=False)
 
 
+def _tracked(target: Path) -> set[str]:
+    listed = _git(target, "ls-files", "-z")
+    if listed.returncode != 0:
+        raise InstallRefused(
+            f"git ls-files failed in {target}: {listed.stderr.strip()}"
+        )
+    return {name for name in listed.stdout.split("\0") if name}
+
+
+def _blocking(target: Path, rel: str) -> str | None:
+    """The path that stops a file from being written at rel, if any."""
+    dest = target / rel
+    for parent in reversed(dest.relative_to(target).parents[:-1]):
+        here = target / parent
+        if here.is_symlink() or (here.exists() and not here.is_dir()):
+            return parent.as_posix()
+    if dest.is_dir() and not dest.is_symlink():
+        return rel
+    return None
+
+
+def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[str]:
+    """Problems with the planned writes; each maps a path to whether it differs."""
+    conflicts = []
+    for rel in sorted(planned):
+        blocker = _blocking(target, rel)
+        if blocker is not None:
+            what = "a directory" if blocker == rel else f"in the way of {rel}"
+            conflicts.append(f"{blocker}: {what}; move or remove it by hand")
+    if force or conflicts:
+        return conflicts
+    tracked = _tracked(target)
+    for rel, differs in sorted(planned.items()):
+        if differs and os.path.lexists(target / rel) and rel not in tracked:
+            conflicts.append(
+                f"{rel}: not tracked by git, so overwriting it could not be undone"
+            )
+    return conflicts
+
+
+def planned_writes(
+    source: Path, target: Path, files: list[str], version: str
+) -> dict[str, bool]:
+    """Every path the install writes, mapped to whether it differs from the target."""
+    planned = {
+        rel: not (_is_file_or_link(target / rel) and _same(source / rel, target / rel))
+        for rel in files
+    }
+    version_path = target / VERSION_FILE
+    planned[VERSION_FILE] = not (
+        version_path.is_file()
+        and version_path.read_text(encoding="utf-8") == version + "\n"
+    )
+    return planned
+
+
+def _is_file_or_link(path: Path) -> bool:
+    """True for a file or any symlink, including a link to a directory."""
+    return path.is_symlink() or path.is_file()
+
+
 def _remove(path: Path) -> None:
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-    elif path.is_symlink() or path.exists():
+    if path.is_symlink() or path.is_file():
         path.unlink()
 
 
@@ -188,7 +260,7 @@ def copy_files(source: Path, target: Path, files: list[str]) -> list[str]:
     written = []
     for rel in files:
         src, dest = source / rel, target / rel
-        if (dest.exists() or dest.is_symlink()) and _same(src, dest):
+        if _is_file_or_link(dest) and _same(src, dest):
             continue
         _remove(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -250,8 +322,13 @@ def append_gitignore_block(target: Path) -> bool:
 def install(source: Path, target: Path, harnesses: list[str], force: bool) -> int:
     check_target(target, force)
     files = harness_files(source, harnesses)
-    written = copy_files(source, target, files)
     version = harness_version(source)
+    conflicts = find_conflicts(
+        target, planned_writes(source, target, files, version), force
+    )
+    if conflicts:
+        raise InstallRefused("nothing was written:\n  " + "\n  ".join(conflicts))
+    written = copy_files(source, target, files)
     (target / VERSION_FILE).write_text(version + "\n", encoding="utf-8")
     print(f"rs-harness {version}: {len(written)} of {len(files)} files written")
     for rel in written:
@@ -289,7 +366,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="install outside git or over uncommitted changes",
+        help="install outside git, over uncommitted changes, or over files git "
+        "does not track",
     )
     args = parser.parse_args(argv)
     target = args.target.resolve()

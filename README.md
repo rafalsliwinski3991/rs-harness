@@ -20,11 +20,14 @@ review, feedback, and pull-request workflows.
    `docs/harness_logs/TEMPLATE.md` are always installed.
 2. Review the result with `git diff` in the target. Harness files (every
    `rs-*` command, skill and agent) that differ are **overwritten without a
-   backup**; git is the way back, which is why the installer refuses a target
-   outside git or with uncommitted changes unless you pass `--force`. The
-   target's own `CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`
-   are never written: the workflows read them for the project's validation
-   commands, naming and generated files.
+   backup**; git is the way back. So the installer checks every planned write
+   first and writes nothing when the target is outside git, has uncommitted
+   changes, or has an ignored or untracked file where a different harness file
+   goes; `--force` lifts those checks. A directory, or a file on the way, where
+   a harness file goes always stops the install, since replacing it would
+   delete project files. The target's own `CLAUDE.md`, `AGENTS.md` and
+   `.github/copilot-instructions.md` are never written: the workflows read them
+   for the project's validation commands, naming and generated files.
 3. Act on the warnings. Nothing is deleted: `rs-*` files this version no
    longer ships, and copies under their names from before the `rs-` prefix
    (`unit-tests`, `correctness-lens`, …), are listed for you to remove.
