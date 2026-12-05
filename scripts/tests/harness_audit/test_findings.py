@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from harness_audit import findings
 from harness_audit.findings import Finding
 

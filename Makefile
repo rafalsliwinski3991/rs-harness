@@ -26,9 +26,9 @@ inventory:
 	python3 scripts/harness_integrity/ai_tools_inventory.py
 
 test:
-	uvx pytest -q scripts/tests
+	uv run pytest -q scripts/tests
 
 lint:
-	uvx ruff check scripts/
-	uvx ruff format --check scripts/
+	uv run ruff check scripts/
+	uv run ruff format --check scripts/
 	python3 scripts/check_conventions.py

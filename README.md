@@ -40,7 +40,7 @@ the maintenance commands, and evaluation setup.
 
 ## Develop
 
-Python 3 and `uvx` are needed for the checks:
+Python 3 and `uv` are needed for the checks; `uv.lock` pins pytest and ruff:
 
 ```sh
 make sync-copilot link-skills inventory
