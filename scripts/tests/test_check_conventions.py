@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 
 import check_conventions
@@ -168,6 +169,35 @@ def test_skipped_directories_are_not_read(tmp_path: Path):
 
     # Assert
     assert findings == []
+
+
+def test_a_file_that_is_not_utf8_is_skipped_not_fatal(tmp_path: Path, capsys):
+    """One stray Latin-1 file must not stop the check for the whole project."""
+    # Arrange
+    _write(tmp_path, "tests/test_a.py", NO_ARRANGE_TEST)
+    (tmp_path / "tests/test_latin1.py").write_bytes(b'NAME = "caf\xe9"\n')
+
+    # Act
+    findings = check_conventions.find(tmp_path)
+
+    # Assert
+    assert findings == ["test-sections tests/test_a.py::test_no_arrange"]
+    assert "skipped, not UTF-8: tests/test_latin1.py" in capsys.readouterr().err
+
+
+def test_in_a_git_repo_gitignored_files_are_not_read(tmp_path: Path):
+    """A virtualenv the project ignores is not the project's code, whatever its name."""
+    # Arrange
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    _write(tmp_path, ".gitignore", "env/\n")
+    _write(tmp_path, "env/lib/tests/test_x.py", NO_ARRANGE_TEST)
+    _write(tmp_path, "tests/test_new.py", NO_ARRANGE_TEST)
+
+    # Act
+    findings = check_conventions.find(tmp_path)
+
+    # Assert
+    assert findings == ["test-sections tests/test_new.py::test_no_arrange"]
 
 
 def test_a_constant_after_a_function_is_a_finding(tmp_path: Path):
