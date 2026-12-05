@@ -385,4 +385,138 @@ def test_a_rerun_rewrites_nothing_including_links_to_skill_folders(
     install.install(source, target, ALL_HARNESSES, force=False)
 
     # Assert
-    assert "0 of " in capsys.readouterr().out
+    assert capsys.readouterr().out.startswith(f"rs-harness {HARNESS_TAG}: 0 of ")
+
+
+@pytest.mark.parametrize("force", [False, True], ids=["default", "with --force"])
+def test_a_tracked_version_file_link_is_refused_and_its_target_kept(
+    source: Path, target: Path, force: bool
+):
+    """The version file is written in place, so a link would truncate what it points to."""
+    # Arrange
+    (target / install.VERSION_FILE).symlink_to("CLAUDE.md")
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(
+        install.InstallRefused, match=r"\.rs-harness-version: a symlink"
+    ):
+        install.install(source, target, ALL_HARNESSES, force=force)
+    assert (target / "CLAUDE.md").read_text() == PROJECT_INSTRUCTIONS
+    assert not (target / ".claude").exists()
+
+
+@pytest.mark.parametrize("force", [False, True], ids=["default", "with --force"])
+def test_a_dangling_baseline_link_is_refused_before_any_write(
+    source: Path, target: Path, tmp_path: Path, force: bool
+):
+    """The baseline is written through its path, so a dangling link writes outside the project."""
+    # Arrange
+    outside = tmp_path / "outside.txt"
+    _write(target, "scripts/.keep", "")
+    (target / install.BASELINE).symlink_to(outside)
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(
+        install.InstallRefused, match="conventions_baseline.txt: a symlink"
+    ):
+        install.install(source, target, ALL_HARNESSES, force=force)
+    assert not outside.exists()
+    assert not (target / ".claude").exists()
+
+
+def test_a_gitignore_link_is_refused_and_its_target_kept(
+    source: Path, target: Path, tmp_path: Path
+):
+    """Appending the block through a link would change a file outside the project."""
+    # Arrange
+    outside = tmp_path / "shared.gitignore"
+    outside.write_text("node_modules/\n")
+    (target / ".gitignore").symlink_to(outside)
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=r"\.gitignore: a symlink"):
+        install.install(source, target, ALL_HARNESSES, force=True)
+    assert outside.read_text() == "node_modules/\n"
+
+
+def test_a_gitignore_directory_is_refused_before_harness_files_are_copied(
+    source: Path, target: Path
+):
+    """The block is appended last, so a .gitignore it cannot write must stop the install first."""
+    # Arrange
+    _write(target, ".gitignore/keep.txt", "project file\n")
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=r"\.gitignore: a directory"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert not (target / ".claude").exists()
+
+
+def test_a_non_utf8_gitignore_is_refused_before_harness_files_are_copied(
+    source: Path, target: Path
+):
+    """Reading it only after the copy would leave a half-finished install."""
+    # Arrange
+    (target / ".gitignore").write_bytes(b"caf\xe9/\n")
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="not UTF-8"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert not (target / ".claude").exists()
+
+
+def test_an_ignored_gitignore_without_the_block_is_refused(source: Path, target: Path):
+    """git has no copy of an ignored .gitignore, so changing it needs --force."""
+    # Arrange
+    _git(target, "rm", "-q", "--cached", "--ignore-unmatch", ".gitignore")
+    (target / ".git/info").mkdir(exist_ok=True)
+    (target / ".git/info/exclude").write_text(".gitignore\n")
+    _write(target, ".gitignore", "node_modules/\n")
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=r"\.gitignore: not tracked"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert (target / ".gitignore").read_text() == "node_modules/\n"
+
+
+def test_an_untracked_file_in_the_harness_checkout_is_not_shipped(
+    source: Path, target: Path
+):
+    """A local scratch file is not part of the release the version file names."""
+    # Arrange
+    _write(source, ".claude/skills/rs-skill/scratch.md", "local notes\n")
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    assert (target / ".claude/skills/rs-skill/SKILL.md").exists()
+    assert not (target / ".claude/skills/rs-skill/scratch.md").exists()
+
+
+def test_a_harness_copy_outside_git_ships_every_file(source: Path, target: Path):
+    """Without git there is no tracked list, so the files on disk are the release."""
+    # Arrange
+    shutil.rmtree(source / ".git")
+    _write(source, ".claude/skills/rs-skill/extra.md", "extra\n")
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    assert (target / ".claude/skills/rs-skill/extra.md").read_text() == "extra\n"
+
+
+def test_a_failing_baseline_run_is_reported_with_its_stderr(source: Path, target: Path):
+    """A bare traceback would hide why it failed and that files were already written."""
+    # Arrange
+    _write(source, "scripts/check_conventions.py", "import sys\nsys.exit('boom')\n")
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="already written.*boom"):
+        install.install(source, target, ALL_HARNESSES, force=False)

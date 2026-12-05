@@ -10,7 +10,9 @@ Every planned write is checked before the first one, and the install stops,
 writing nothing, when a destination that differs is not tracked by git (an
 ignored or untracked file git could not restore). `--force` lifts these three
 checks. A directory, or a file on the way, where a harness file goes stops the
-install even with `--force`, since replacing it would delete project files.
+install even with `--force`, since replacing it would delete project files. So
+does a symlink at `.rs-harness-version`, the baseline, or `.gitignore`: those
+are written in place, and a link would carry the write elsewhere.
 
 The target's own instructions (`CLAUDE.md`, `AGENTS.md`,
 `.github/copilot-instructions.md`) and every file outside the harness paths
@@ -20,7 +22,9 @@ the `rs-` prefix, are listed for you to remove.
 
 The script also records the harness version in `.rs-harness-version`, writes a
 conventions baseline when the target has none, and appends an `# rs-harness`
-block to the target's `.gitignore` once.
+block to the target's `.gitignore` once. These writes are checked with the
+others, before the first one. When the harness checkout is a git work tree,
+only files git tracks are shipped.
 
 Stdlib only.
 """
@@ -54,6 +58,9 @@ SHARED_FILES = [
 PREFIX = "rs-"
 VERSION_FILE = ".rs-harness-version"
 BASELINE = "scripts/conventions_baseline.txt"
+GITIGNORE = ".gitignore"
+# Written in place rather than replaced, so a symlink here would redirect the write.
+METADATA_FILES = [VERSION_FILE, BASELINE, GITIGNORE]
 GITIGNORE_MARKER = "# rs-harness"
 GITIGNORE_BLOCK = [
     GITIGNORE_MARKER,
@@ -171,11 +178,29 @@ def _entries(source: Path, dirs: list[str]) -> list[str]:
     return found
 
 
+def _git_tracked_in_source(source: Path) -> set[str] | None:
+    """Files git tracks when source is a work tree's root; None when it is not."""
+    top = _git(source, "rev-parse", "--show-toplevel")
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != source.resolve():
+        return None
+    listed = _git(source, "ls-files", "-z")
+    if listed.returncode != 0:
+        return None
+    return {name for name in listed.stdout.split("\0") if name}
+
+
 def harness_files(source: Path, harnesses: list[str]) -> list[str]:
-    """Paths, relative to source, that an install of these harnesses writes."""
+    """Paths, relative to source, that an install of these harnesses writes.
+
+    From a git checkout, untracked and ignored files under the harness paths
+    are left out: they are not part of the release the version file names.
+    """
     dirs = SHARED_DIRS + [d for h in harnesses for d in HARNESSES[h]]
     files = _entries(source, dirs)
     files += [f for f in SHARED_FILES if (source / f).is_file()]
+    tracked = _git_tracked_in_source(source)
+    if tracked is not None:
+        files = [f for f in files if f in tracked]
     return sorted(set(files))
 
 
@@ -218,6 +243,11 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
         if blocker is not None:
             what = "a directory" if blocker == rel else f"in the way of {rel}"
             conflicts.append(f"{blocker}: {what}; move or remove it by hand")
+        elif rel in METADATA_FILES and (target / rel).is_symlink():
+            conflicts.append(
+                f"{rel}: a symlink, and the installer would write through it; "
+                "replace it with a plain file by hand"
+            )
     if force or conflicts:
         return conflicts
     tracked = _tracked(target)
@@ -239,10 +269,32 @@ def planned_writes(
     }
     version_path = target / VERSION_FILE
     planned[VERSION_FILE] = not (
-        version_path.is_file()
-        and version_path.read_text(encoding="utf-8") == version + "\n"
+        not version_path.is_symlink()
+        and version_path.is_file()
+        and version_path.read_bytes() == (version + "\n").encode("utf-8")
     )
+    # Same test write_baseline_if_missing makes: a dangling link counts as missing.
+    if not (target / BASELINE).exists():
+        planned[BASELINE] = True
+    if _gitignore_needs_block(target):
+        planned[GITIGNORE] = True
     return planned
+
+
+def _gitignore_needs_block(target: Path) -> bool:
+    """Whether the install appends the rs-harness block to .gitignore."""
+    path = target / GITIGNORE
+    if not path.is_file():
+        # Missing, a directory, or a dangling link: the last two are refused later.
+        return True
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise InstallRefused(
+            f"nothing was written: {GITIGNORE} is not UTF-8 ({exc.reason}), "
+            "so the rs-harness block cannot be appended to it"
+        ) from None
+    return GITIGNORE_MARKER not in text.splitlines()
 
 
 def _is_file_or_link(path: Path) -> bool:
@@ -292,7 +344,7 @@ def harness_version(source: Path) -> str:
 def write_baseline_if_missing(target: Path) -> bool:
     if (target / BASELINE).exists():
         return False
-    subprocess.run(
+    done = subprocess.run(
         [
             sys.executable,
             str(target / "scripts/check_conventions.py"),
@@ -300,14 +352,19 @@ def write_baseline_if_missing(target: Path) -> bool:
             str(target),
             "--write-baseline",
         ],
-        check=True,
         capture_output=True,
+        text=True,
     )
+    if done.returncode != 0:
+        raise InstallRefused(
+            f"the harness files are already written, but writing {BASELINE} "
+            f"failed (exit {done.returncode}): {done.stderr.strip()}"
+        )
     return True
 
 
 def append_gitignore_block(target: Path) -> bool:
-    path = target / ".gitignore"
+    path = target / GITIGNORE
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     if GITIGNORE_MARKER in text.splitlines():
         return False

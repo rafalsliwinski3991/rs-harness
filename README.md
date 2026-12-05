@@ -25,7 +25,10 @@ review, feedback, and pull-request workflows.
    changes, or has an ignored or untracked file where a different harness file
    goes; `--force` lifts those checks. A directory, or a file on the way, where
    a harness file goes always stops the install, since replacing it would
-   delete project files. The target's own `CLAUDE.md`, `AGENTS.md` and
+   delete project files. So does a symlink at `.rs-harness-version`,
+   `scripts/conventions_baseline.txt` or `.gitignore`, which are written in
+   place. From a git checkout of this repository only tracked files are
+   installed. The target's own `CLAUDE.md`, `AGENTS.md` and
    `.github/copilot-instructions.md` are never written: the workflows read them
    for the project's validation commands, naming and generated files.
 3. Act on the warnings. Nothing is deleted: `rs-*` files this version no
