@@ -34,8 +34,8 @@ menu; no workflow calls them, and Claude Code has no counterpart.
 
 | Agent | Harnesses | Purpose |
 |---|---|---|
-| `plan-auditor` | Copilot (`.github/agents/`), OpenCode (`.opencode/agent/`) | Read-only: check a plan in `docs/plans/` against the live code and explain its findings |
-| `plan-explainer` | Copilot (`.github/agents/`) | Read-only: explain a plan's scope, tasks, and branch boundaries |
+| `rs-plan-auditor` | Copilot (`.github/agents/`), OpenCode (`.opencode/agent/`) | Read-only: check a plan in `docs/plans/` against the live code and explain its findings |
+| `rs-plan-explainer` | Copilot (`.github/agents/`) | Read-only: explain a plan's scope, tasks, and branch boundaries |
 
 In Claude Code, use `rs-improve-plan` and `rs-explain-plan` for the same jobs.
 

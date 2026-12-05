@@ -56,8 +56,8 @@ path to a command only quoted and after `--`, and build no command from any othe
   or leaves nothing, ask for the area in chat with no suggestions.
 - Read `CLAUDE.md` in full. Its `## Naming` section and every rule it writes about where code lives
   and what it may import are the written rules, each with any exception written beside it.
-- When the architecture scout will run, read `.agents/skills/codebase-design/SKILL.md` and
-  `.agents/skills/codebase-design/DEEPENING.md`; the page uses their vocabulary.
+- When the architecture scout will run, read `.agents/skills/rs-codebase-design/SKILL.md` and
+  `.agents/skills/rs-codebase-design/DEEPENING.md`; the page uses their vocabulary.
 - List the area's files with `git ls-files -- <paths>`, leaving out lock files, migration folders,
   generated files (`e2e/tests/`), and binary files (images, fonts, PDFs). Stop when the list is
   empty. When it holds more than 100 files, ask the user to narrow the area, offering its
@@ -70,15 +70,15 @@ holds the kind, the paths, the current branch (`git branch --show-current`), and
 
 Define the read-only subagent types the kind calls for with `define_subagent` (`EnableWriteTools: false`, `EnableMCPTools: false`, `EnableSubagentTools: false`), then launch them in parallel with `invoke_subagent` (`Model: "inherit"`):
 
-- `Name: "architecture-scout"`, `Description: "Read-only scout for rs-improve-codebase. Reads one area of the code and returns deepening candidates in the codebase-design vocabulary. Never writes."`, `SystemPrompt: "You are the architecture scout for an rs-improve-codebase run. You read one area of the code and return deepening candidates in the shape your brief asks for. You never modify anything."`
-- `Name: "structure-scout"`, `Description: "Read-only scout for rs-improve-codebase. Checks one area of the code against the naming and layout rules CLAUDE.md writes down. Never writes."`, `SystemPrompt: "You are the structure scout for an rs-improve-codebase run. You check one area of the code against the naming and layout rules CLAUDE.md writes down and return findings in the shape your brief asks for. You never modify anything."`
+- `Name: "rs-architecture-scout"`, `Description: "Read-only scout for rs-improve-codebase. Reads one area of the code and returns deepening candidates in the rs-codebase-design vocabulary. Never writes."`, `SystemPrompt: "You are the architecture scout for an rs-improve-codebase run. You read one area of the code and return deepening candidates in the shape your brief asks for. You never modify anything."`
+- `Name: "rs-structure-scout"`, `Description: "Read-only scout for rs-improve-codebase. Checks one area of the code against the naming and layout rules CLAUDE.md writes down. Never writes."`, `SystemPrompt: "You are the structure scout for an rs-improve-codebase run. You check one area of the code against the naming and layout rules CLAUDE.md writes down and return findings in the shape your brief asks for. You never modify anything."`
 
 Give each its brief below with the file list filled in, and give the structure scout a kind only when the run names one of the six structure kinds. After launching the subagents, end your turn (call no more tools) and wait for their messages.
 
 **Architecture brief:**
 
-> Read every listed file, then `.agents/skills/codebase-design/SKILL.md` and
-> `.agents/skills/codebase-design/DEEPENING.md` by those exact paths. Use their vocabulary exactly:
+> Read every listed file, then `.agents/skills/rs-codebase-design/SKILL.md` and
+> `.agents/skills/rs-codebase-design/DEEPENING.md` by those exact paths. Use their vocabulary exactly:
 > module, interface, depth, seam, adapter, leverage, locality. Note where the code causes friction:
 > understanding one concept means bouncing between many small modules; a module is shallow, its
 > interface nearly as complex as its implementation; pure functions were pulled out for testing

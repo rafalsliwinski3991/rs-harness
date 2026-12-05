@@ -57,8 +57,8 @@ path to a command only quoted and after `--`, and build no command from any othe
   or leaves nothing, ask for the area with no suggestions.
 - Read `CLAUDE.md` in full. Its `## Naming` section and every rule it writes about where code lives
   and what it may import are the written rules, each with any exception written beside it.
-- When the architecture scout will run, read `.claude/skills/codebase-design/SKILL.md` and
-  `.claude/skills/codebase-design/DEEPENING.md`; the page uses their vocabulary.
+- When the architecture scout will run, read `.claude/skills/rs-codebase-design/SKILL.md` and
+  `.claude/skills/rs-codebase-design/DEEPENING.md`; the page uses their vocabulary.
 - List the area's files with `git ls-files -- <paths>`, leaving out lock files, migration folders,
   generated files (`e2e/tests/`), and binary files (images, fonts, PDFs). Stop when the list is
   empty. When it holds more than 100 files, ask the user to narrow the area, offering its
@@ -70,14 +70,14 @@ holds the kind, the paths, the current branch (`git branch --show-current`), and
 ## Step 2 — Scan
 
 Dispatch the scouts the kind calls for in one message, so they can run in parallel: agent types
-`architecture-scout` and `structure-scout`. Do not pass `model`; each agent file pins it. Give each
+`rs-architecture-scout` and `rs-structure-scout`. Do not pass `model`; each agent file pins it. Give each
 its brief below with the file list filled in, and give the structure scout a kind only when the run
 names one of the six structure kinds.
 
 **Architecture brief:**
 
-> Read every listed file, then `.claude/skills/codebase-design/SKILL.md` and
-> `.claude/skills/codebase-design/DEEPENING.md` by those exact paths. Use their vocabulary exactly:
+> Read every listed file, then `.claude/skills/rs-codebase-design/SKILL.md` and
+> `.claude/skills/rs-codebase-design/DEEPENING.md` by those exact paths. Use their vocabulary exactly:
 > module, interface, depth, seam, adapter, leverage, locality. Note where the code causes friction:
 > understanding one concept means bouncing between many small modules; a module is shallow, its
 > interface nearly as complex as its implementation; pure functions were pulled out for testing

@@ -18,7 +18,7 @@ review, feedback, and pull-request workflows.
      `.github/prompts/`.
    - Antigravity: `.agents/skills/` and `.claude/skills/`.
    `rs-implement-plan` and `rs-implement-from-brainstorm-in-loop` write PR bodies with the
-   `pr-description` skill and stop without it, so copy that skill with either command.
+   `rs-pr-description` skill and stop without it, so copy that skill with either command.
 3. Preserve the symlinks in `.opencode/skills/` and `.agents/skills/`; their
    targets are relative to the project root. Copy `scripts/log_metrics.py` and
    `docs/harness_logs/TEMPLATE.md` for workflows that write run logs.
@@ -54,6 +54,6 @@ creates relative links without replacing real skill directories.
 
 ## License
 
-MIT. The `writing-for-people` skill includes the upstream Humanizer license. The `pr-description`
+MIT. The `rs-writing-for-people` skill includes the upstream Humanizer license. The `rs-pr-description`
 skill adapts the `pr` skill from mattpocock/skills, which credits `show-me` from humanlayer/skills;
 both MIT licenses are in its folder.

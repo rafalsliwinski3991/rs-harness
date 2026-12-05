@@ -187,17 +187,17 @@ in each pass, and name the pass in each finding's `lens` field.
 
 Always on for standard and full:
 
-- `correctness-lens` pass — broken call sites, deletions whose callers survive, behavior that silently
+- `rs-correctness-lens` pass — broken call sites, deletions whose callers survive, behavior that silently
   changed, error and state paths that differ from before.
-- `guidance-compliance-lens` pass — whether the change required updating `CLAUDE.md`, `AGENTS.md`, and
+- `rs-guidance-compliance-lens` pass — whether the change required updating `CLAUDE.md`, `AGENTS.md`, and
   `.github/copilot-instructions.md`, and whether those files still describe the code truthfully.
 - A `testing` pass — missing negative paths and error branches, untested
   guard clauses, boundary values, order-dependent or clock-dependent tests, real network calls in
-  tests, new public functions with no coverage, and tests that break the `unit-tests` skill's rules.
+  tests, new public functions with no coverage, and tests that break the `rs-unit-tests` skill's rules.
 
 Conditional, made only when the signal is real:
 
-- `framework-lens` pass — when the diff touches dependencies, a lockfile, or a framework API surface.
+- `rs-framework-lens` pass — when the diff touches dependencies, a lockfile, or a framework API surface.
   Check the idiom against the versions **actually installed** here, using Context7's
   `resolve-library-id` and `query-docs` when current external documentation is needed.
 - A `security` pass — when the diff touches authentication, the API

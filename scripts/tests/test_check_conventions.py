@@ -57,7 +57,7 @@ def _write(root: Path, rel: str, text: str) -> None:
 
 
 def test_a_test_with_all_three_sections_is_not_a_finding(tmp_path: Path):
-    """The unit-tests skill's rule: every test reads as Arrange, Act, Assert."""
+    """The rs-unit-tests skill's rule: every test reads as Arrange, Act, Assert."""
     # Arrange
     _write(tmp_path, "tests/test_a.py", GOOD_TEST + NO_ARRANGE_TEST)
 

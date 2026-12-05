@@ -6,7 +6,7 @@ Run from the project root:
 
 Rule `test-sections`: every `test_*` function or method in a Python file under a
 `tests/` directory holds `# Arrange`, `# Act`, `# Assert` in that order, or
-`# Arrange` then `# Act + Assert` (the unit-tests skill's rule).
+`# Arrange` then `# Act + Assert` (the rs-unit-tests skill's rule).
 
 Rule `constant-placement`: a module-level assignment to an UPPER_SNAKE name after
 the module's first `def` or `class` is a finding, unless its value refers to a
