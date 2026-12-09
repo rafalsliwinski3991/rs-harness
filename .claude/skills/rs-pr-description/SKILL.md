@@ -51,7 +51,7 @@ After: `<test>` passed
 <one line per file, in the order a reviewer should read them: riskiest first, tests last>
 
 ## Review findings
-<audit verdicts and every Minor kept; review findings on this PR's files and what was done with each;
+<audit verdicts and every Minor kept; the run's Rulings for this PR, high first, when it logged any; review findings on this PR's files and what was done with each;
 each commit added after a failed check or a finding, as `<sha> <subject>`, with its cause; or "Audit clean.">
 
 ## Source

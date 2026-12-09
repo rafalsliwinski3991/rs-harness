@@ -37,7 +37,7 @@ Follow the repo's commit style. Do not push, open a pull request, amend, or rewr
 
 ## Status
 
-Write the full report to the report path: what changed, files, RED evidence, GREEN evidence, gate tail, concerns.
+Write the full report to the report path: what changed, files, RED evidence, GREEN evidence, gate tail, concerns, and every decision the brief did not make for you (one line each: what, why, what breaks if it is wrong).
 
 Reply in under 15 lines:
 

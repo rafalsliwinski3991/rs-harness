@@ -114,7 +114,7 @@ exactly one final `rs-correctness-lens` review. For a full plan, define `rs-plan
 1. Read the brief file first (exact values live only there) and confirm `git branch --show-current` matches the branch in the brief before editing, stopping with status `BLOCKED` if it does not.
 2. Read `.agents/skills/rs-unit-tests/SKILL.md` before writing a test, and write every test by it. When the unit changes production behavior: write the unit's new tests from the brief; run that focused command once and confirm each new test fails because the behavior is missing (record the command and failing line in the report; revise any test that passes before the production change); write the smallest production change that makes the tests pass; re-run the focused command while editing; run the brief's full gate once after the focused command is green and before committing. Assert the observable result and derive expected values by hand. Documentation-only, configuration-only, and generated-code units have no new test: say so in the report and run the brief's gate anyway.
 3. Commit on the brief's branch only when the focused command and the full gate are green, recording the gate command and the tail of its real output in the report. Follow the repo's commit style. Never push, open a pull request, amend, or rewrite history.
-4. Write the full report to the report path (what changed, files, RED evidence, GREEN evidence, gate tail, concerns), then reply in under 15 lines with `Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT`, commits (short SHA and subject), one line of test results, concerns if any, and the report path. `NEEDS_CONTEXT` means the brief omitted a required fact: name it in the reply and do not guess a scope change).
+4. Write the full report to the report path (what changed, files, RED evidence, GREEN evidence, gate tail, concerns, and every decision the brief did not make for you (one line each: what, why, what breaks if it is wrong)), then reply in under 15 lines with `Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT`, commits (short SHA and subject), one line of test results, concerns if any, and the report path. `NEEDS_CONTEXT` means the brief omitted a required fact: name it in the reply and do not guess a scope change).
 
 For a full plan, run this loop per unit, finishing its audit before cutting the next branch:
 
@@ -170,6 +170,21 @@ For each unit of work:
 5. For a standard plan, run Step 4 only when the scout marked the unit `moderate` or `high`. For a
    full plan, run Step 4 after every unit. A lightweight plan does not require a per-unit audit unless
    implementation reveals a concrete risk that escalates its tier.
+
+### Rulings
+
+A Ruling is any decision inside the approved scope that the plan's text did not make for you: the
+code won over the plan, you resolved a pre-flight conflict, you judged an audit or lens finding of any
+severity wrong or deferred it, or you fixed forward where another fix was possible. Write each to the
+ledger when you make it, as one line:
+
+    <scope>: Ruling: <what you decided> — <why> — if wrong: <what breaks> [high|low]
+
+`<scope>` is `Unit <NN>`, or `Plan` for a decision no single unit owns (a pre-flight conflict, a
+checkpoint answer, a lens finding across units). Mark it `high` when a wrong call would ship a defect
+or change behavior someone relies on, `low` otherwise. A `HALT` is not a Ruling: a decision that
+would widen the scope still stops the run. For a full plan, copy every decision the implementer's
+report lists into the ledger as a Ruling.
 
 ## Step 4 — Per-unit audit
 
@@ -267,6 +282,8 @@ checkpoint.
      audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
    - for a full plan, the unit report's RED evidence;
    - the final-review lens findings on the unit's files and what was done with each;
+   - the unit's Rulings from the ledger, `high` first, for its "Review findings" section; the bottom
+     unit's PR (or the one PR) also carries the `Plan` Rulings;
    - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
    - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
      A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
@@ -284,7 +301,8 @@ gitignored, so anything that exists only there is invisible to any later reader.
 plans, record the lead's final self-review instead.
 
 Report to the user, per plan: the plan path and tier, tasks or commits made, units audited and what the audits
-found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable review findings you did
+found, what was fix-forwarded, any `HALT` you hit, every ledger
+Ruling (`high` first, as written; the list holds every Ruling in the ledger), the outstanding applicable review findings you did
 **not** act on, the PR URLs with their sources (or "no PRs opened; rerun this command to open them"), and the ledger path.
 
 End by telling the user to start a new session for the next phase, such as review or merge, and
@@ -301,4 +319,4 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
   `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
-- Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.
+- Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger as a Ruling.

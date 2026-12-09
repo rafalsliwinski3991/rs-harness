@@ -46,6 +46,20 @@ def test_port_without_base_sha_phrase_is_reported(tmp_path):
     ]
 
 
+def test_implement_port_without_ruling_is_reported(tmp_path):
+    """An rs-implement-plan port that drops the Ruling line format is reported."""
+    # Arrange
+    _complete_tree(tmp_path)
+    port = tmp_path / ".github/prompts/rs-implement-plan.prompt.md"
+    port.write_text(port.read_text().replace("Ruling:", "Decision:"), encoding="utf-8")
+
+    # Act
+    gaps = plan_contract.find_contract_gaps(tmp_path)
+
+    # Assert
+    assert gaps == [".github/prompts/rs-implement-plan.prompt.md: missing 'Ruling:'"]
+
+
 def test_missing_port_file_is_reported(tmp_path):
     """A port that does not exist is one gap, not one per phrase."""
     # Arrange

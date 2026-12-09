@@ -92,6 +92,16 @@ A commit is done only when the report shows a green focused run and a green full
 
 In every tier, a unit whose diff adds or changes a database migration also applies the migrations and runs the project's integration tests, using the commands the project's instructions name; that output tail is gate evidence too.
 
+**Rulings.** A Ruling is any decision inside the approved scope that the plan's text did not make for you: the code won over the plan, you resolved a pre-flight conflict, you judged an audit or lens finding of any severity wrong or deferred it, or you fixed forward where another fix was possible.
+Write each to the ledger when you make it, as one line:
+
+    <scope>: Ruling: <what you decided> — <why> — if wrong: <what breaks> [high|low]
+
+`<scope>` is `Unit <NN>`, or `Plan` for a decision no single unit owns (a pre-flight conflict, a checkpoint answer, a lens finding across units).
+Mark it `high` when a wrong call would ship a defect or change behavior someone relies on, `low` otherwise.
+A `HALT` is not a Ruling: a decision that would widen the scope still stops the run.
+For a full plan, copy every decision the implementer's report lists into the ledger as a Ruling.
+
 ## Step 4 — Final review
 
 After the last unit, write `branch.diff` for `git diff <base>...HEAD`.
@@ -148,6 +158,7 @@ checkpoint.
      audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
    - for a full plan, the unit report's RED evidence;
    - the final-review lens findings on the unit's files and what was done with each;
+   - the unit's Rulings from the ledger, `high` first, for its "Review findings" section; the bottom unit's PR (or the one PR) also carries the `Plan` Rulings;
    - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
    - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
      A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
@@ -160,7 +171,7 @@ non-empty `## Source` section. Never merge a PR, force-push, or rewrite commits 
 
 ## Step 6 — Report
 
-Print, per plan: path, tier, units completed, audit results, any `HALT`, residual findings, PR URLs (or "no PRs opened; rerun this command to open them"), and the ledger path. The ledger is gitignored, so this report is the copy a later reader can see.
+Print, per plan: path, tier, units completed, audit results, any `HALT`, every ledger Ruling (`high` first, as written), residual findings, PR URLs (or "no PRs opened; rerun this command to open them"), and the ledger path. The ledger is gitignored, so this report is the copy a later reader can see.
 
 End by telling the user to start a new session for the next phase, such as review or merge, and
 pass it the ledger path, so that phase starts from the ledger rather than this session's context.
@@ -171,6 +182,6 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
 
 - One writer at a time, on the checked-out unit branch. A later unit's branch does not exist until the earlier unit has committed.
 - The brief file is the unit's requirements. The task prompt points at it.
-- Where the plan and the code disagree, the code wins. Record the disagreement. If the unit then cannot be implemented as written, `HALT` and ask.
+- Where the plan and the code disagree, the code wins. Record the disagreement as a Ruling. If the unit then cannot be implemented as written, `HALT` and ask.
 - Reviewer agents have `edit: deny`. If you ask one to change a file, the tool will fail.
 - When the project has `scripts/check_conventions.py`, every unit's gate also runs `python3 scripts/check_conventions.py`.

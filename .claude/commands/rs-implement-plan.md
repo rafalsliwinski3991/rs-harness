@@ -171,6 +171,21 @@ For each unit of work:
    full plan, run Step 4 after every unit. A lightweight plan does not require a per-unit audit unless
    implementation reveals a concrete risk that escalates its tier.
 
+### Rulings
+
+A Ruling is any decision inside the approved scope that the plan's text did not make for you: the
+code won over the plan, you resolved a pre-flight conflict, you judged an audit or lens finding of any
+severity wrong or deferred it, or you fixed forward where another fix was possible. Write each to the
+ledger when you make it, as one line:
+
+    <scope>: Ruling: <what you decided> — <why> — if wrong: <what breaks> [high|low]
+
+`<scope>` is `Unit <NN>`, or `Plan` for a decision no single unit owns (a pre-flight conflict, a
+checkpoint answer, a lens finding across units). Mark it `high` when a wrong call would ship a defect
+or change behavior someone relies on, `low` otherwise. A `HALT` is not a Ruling: a decision that
+would widen the scope still stops the run. For a full plan, copy every decision the implementer's
+report lists into the ledger as a Ruling.
+
 ## Step 4 — Per-unit audit
 
 Write `unit-<NN>.diff` as `git diff <BASE>..HEAD` on the unit branch. Never use `HEAD~1`: a unit may
@@ -267,6 +282,8 @@ checkpoint.
      audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
    - for a full plan, the unit report's RED evidence;
    - the final-review lens findings on the unit's files and what was done with each;
+   - the unit's Rulings from the ledger, `high` first, for its "Review findings" section; the bottom
+     unit's PR (or the one PR) also carries the `Plan` Rulings;
    - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
    - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
      A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
@@ -284,7 +301,8 @@ ledger is gitignored, so anything that exists only there is invisible to any lat
 lightweight plans, record the lead's final self-review instead.
 
 Report to the user, per plan: the plan path and tier, tasks or commits made, units audited and what
-the audits found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable review
+the audits found, what was fix-forwarded, any `HALT` you hit, every ledger
+Ruling (`high` first, as written; the list holds every Ruling in the ledger), the outstanding applicable review
 findings you did **not** act on, the PR URLs with their sources (or "no PRs opened; rerun this command to open them"), and the ledger path.
 
 End by telling the user to start a new session for the next phase, such as review or merge, and
@@ -306,4 +324,4 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
   `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
-- Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.
+- Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger as a Ruling.
