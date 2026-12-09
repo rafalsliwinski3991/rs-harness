@@ -174,7 +174,9 @@ file responsibilities, ordered commits with before/after code, test plan, migrat
 notes, and open questions. Directly under the title, write
 `Repo state planned against: <full sha> (<branch>)` from `git rev-parse HEAD` and
 `git branch --show-current` (`detached` when that prints nothing) as they stood for this audit,
-replacing the previous version's line if it had one. Then add one more section immediately after it:
+replacing the previous version's line if it had one. If `git status --porcelain` lists any path
+other than the plan's versions, end the line with ` + uncommitted changes` and tell the user the
+plan assumes uncommitted work. Then add one more section immediately after it:
 
 **Changelog (v`<N>` → v`<N+1>`)** — one entry per substantive change from this round, each stating
 what changed, which finding drove it (scout staleness, a named lens finding, or the simplification

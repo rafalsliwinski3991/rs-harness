@@ -34,7 +34,10 @@ def test_port_without_base_sha_phrase_is_reported(tmp_path):
     # Arrange
     _complete_tree(tmp_path)
     port = tmp_path / ".opencode/command/rs-plan-from-brainstorm.md"
-    port.write_text("no header rule", encoding="utf-8")
+    port.write_text(
+        port.read_text(encoding="utf-8").replace(plan_contract.BASE_SHA_LINE, ""),
+        encoding="utf-8",
+    )
 
     # Act
     gaps = plan_contract.find_contract_gaps(tmp_path)
@@ -43,6 +46,25 @@ def test_port_without_base_sha_phrase_is_reported(tmp_path):
     assert gaps == [
         ".opencode/command/rs-plan-from-brainstorm.md: "
         "missing 'Repo state planned against:'"
+    ]
+
+
+def test_port_without_dirty_mark_is_reported(tmp_path):
+    """A planning port that stops marking uncommitted changes is named with the mark."""
+    # Arrange
+    _complete_tree(tmp_path)
+    port = tmp_path / ".claude/commands/rs-improve-plan.md"
+    port.write_text(
+        port.read_text(encoding="utf-8").replace(plan_contract.DIRTY_MARK, ""),
+        encoding="utf-8",
+    )
+
+    # Act
+    gaps = plan_contract.find_contract_gaps(tmp_path)
+
+    # Assert
+    assert gaps == [
+        ".claude/commands/rs-improve-plan.md: missing '+ uncommitted changes'"
     ]
 
 

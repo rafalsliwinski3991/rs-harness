@@ -136,6 +136,9 @@ drafting:
 
 `rs-implement-plan` measures staleness from this commit. Record the commit you read, even when it is
 not pushed; a commit the implementer's clone lacks falls back to the plan file's date.
+If `git status --porcelain` lists any path other than the plan and the files it is made from,
+HEAD lacks code you read: end the line with ` + uncommitted changes` and tell the user the plan
+assumes uncommitted work.
 
 Write a **lightweight plan** to the output path with only:
 

@@ -80,7 +80,9 @@ database; an empty list is valid).
 `Plan base <sha> carries <N> commits not on <base>; the plan may assume code the base lacks.` to the
 ledger. Otherwise `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`,
 and you write `Plan has no usable base SHA; staleness estimated from the plan file's date.` to the
-ledger. Show either warning at the checkpoint.
+ledger. If the line ends in `+ uncommitted changes`, also write `Plan was drafted on uncommitted
+changes over <sha>; the plan may assume code the base lacks.` to the ledger. Show every warning at
+the checkpoint.
 
 Then map every plan unit to its **sources**: the Asana tasks, GitHub issues, and Aikido issues it
 delivers. Take them from the unit itself (plans made by `rs-plan-from-asana` and

@@ -1,7 +1,8 @@
 """Fail when a harness port drops a phrase the plan format depends on.
 
 Plans are an interface between commands. The planning commands write a
-`Repo state planned against:` line, and rs-implement-plan reads it to measure
+`Repo state planned against:` line, ending it with `+ uncommitted changes` when
+the working tree was dirty, and rs-implement-plan reads it to measure
 staleness, warning with `Plan has no usable base SHA` when it cannot. It also
 writes `Ruling:` lines that its report and pull requests list. Each port of
 these commands must keep these phrases, or the commands stop understanding each
@@ -22,10 +23,16 @@ PORT_PATHS = [
     ".agents/skills/{name}/SKILL.md",
 ]
 BASE_SHA_LINE = "Repo state planned against:"
+DIRTY_MARK = "+ uncommitted changes"
 REQUIRED_PHRASES = {
-    "rs-plan-from-brainstorm": [BASE_SHA_LINE],
-    "rs-improve-plan": [BASE_SHA_LINE],
-    "rs-implement-plan": [BASE_SHA_LINE, "Plan has no usable base SHA", "Ruling:"],
+    "rs-plan-from-brainstorm": [BASE_SHA_LINE, DIRTY_MARK],
+    "rs-improve-plan": [BASE_SHA_LINE, DIRTY_MARK],
+    "rs-implement-plan": [
+        BASE_SHA_LINE,
+        DIRTY_MARK,
+        "Plan has no usable base SHA",
+        "Ruling:",
+    ],
 }
 
 
