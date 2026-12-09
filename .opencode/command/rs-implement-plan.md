@@ -44,7 +44,9 @@ For a **standard or full plan**, also write a pre-flight table in the ledger, on
 
 Resolve the base branch with `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`, unless the user named another. Record a stable stack slug. The plan's slug wins when it names one.
 
-Run `git fetch`. Then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`, the base branch as it stood when the plan file was last written. Re-read a cited line only when that log touches the file. Write the result in the ledger. An empty log is a clean staleness result, not a skipped check.
+Run `git fetch`. Then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is the base branch as the plan's author saw it. Re-read a cited line only when that log touches the file. Write the result in the ledger. An empty log is a clean staleness result, not a skipped check.
+
+`<plan-base>` comes from the plan's `Repo state planned against: <sha>` line. When the line exists, `git cat-file -e <sha>^{commit}` succeeds, and `git merge-base <sha> origin/<base>` prints a commit, `<plan-base>` is that commit; if `git rev-list --count origin/<base>..<sha>` is above zero, also write `Plan base <sha> carries <N> commits not on <base>; the plan may assume code the base lacks.` to the ledger. Otherwise `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`, and you write `Plan has no usable base SHA; staleness estimated from the plan file's date.` to the ledger. If the line ends in `+ uncommitted changes`, also write `Plan was drafted on uncommitted changes over <sha>; the plan may assume code the base lacks.` to the ledger. Show every warning at the checkpoint.
 
 Write a conflict table: one row per pair of units that share a file or a public interface, naming what one produces and the other consumes. One row per unit whose tests and code disagree inside the plan. Rule on nothing. This table is for you; a contradiction that blocks implementation is a checkpoint question.
 
@@ -56,7 +58,7 @@ Map every unit to its Asana tasks, GitHub issues, and Aikido issues. A unit that
 
 Stop. This is the only scheduled stop. Use the `question` tool. If that tool is unavailable, ask in text and wait. Do not start on silence.
 
-Show, for every plan: tier, the pre-flight table and blockers (standard or full), staleness, conflict table, source gaps, and the operator checklist. Ask which unit to start from (for a standard or full plan, from the table), how Step 5 opens the pull requests (**a stack**, one PR per unit, **one PR** for the whole plan, or **none**, leaving the branches local; and **draft** or **ready for review**), and whether the checklist is done. Begin Step 3 only after the user answers.
+Show, for every plan: tier, the pre-flight table and blockers (standard or full), staleness with any warning from Step 1, conflict table, source gaps, and the operator checklist. Ask which unit to start from (for a standard or full plan, from the table), how Step 5 opens the pull requests (**a stack**, one PR per unit, **one PR** for the whole plan, or **none**, leaving the branches local; and **draft** or **ready for review**), and whether the checklist is done. Begin Step 3 only after the user answers.
 
 A live gate whose key or credit is missing stays blocked. Do not start the next unit to get around it.
 
@@ -89,6 +91,16 @@ Audit the unit only when it needs one: a standard-plan unit marked `moderate` or
 A commit is done only when the report shows a green focused run and a green full gate. You do not weaken a gate the plan names.
 
 In every tier, a unit whose diff adds or changes a database migration also applies the migrations and runs the project's integration tests, using the commands the project's instructions name; that output tail is gate evidence too.
+
+**Rulings.** A Ruling is any decision inside the approved scope that the plan's text did not make for you: the code won over the plan, you resolved a pre-flight conflict, you judged an audit or lens finding of any severity wrong or deferred it, or you fixed forward where another fix was possible.
+Write each to the ledger when you make it, as one line:
+
+    <scope>: Ruling: <what you decided> — <why> — if wrong: <what breaks> [high|low]
+
+`<scope>` is `Unit <NN>`, or `Plan` for a decision no single unit owns (a pre-flight conflict, a checkpoint answer, a lens finding across units).
+Mark it `high` when a wrong call would ship a defect or change behavior someone relies on, `low` otherwise.
+A `HALT` is not a Ruling: a decision that would widen the scope still stops the run.
+For a full plan, copy every decision the implementer's report lists into the ledger as a Ruling.
 
 ## Step 4 — Final review
 
@@ -146,6 +158,7 @@ checkpoint.
      audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
    - for a full plan, the unit report's RED evidence;
    - the final-review lens findings on the unit's files and what was done with each;
+   - the unit's Rulings from the ledger, `high` first, for its "Review findings" section; the bottom unit's PR (or the one PR) also carries the `Plan` Rulings;
    - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
    - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
      A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
@@ -158,7 +171,7 @@ non-empty `## Source` section. Never merge a PR, force-push, or rewrite commits 
 
 ## Step 6 — Report
 
-Print, per plan: path, tier, units completed, audit results, any `HALT`, residual findings, PR URLs (or "no PRs opened; rerun this command to open them"), and the ledger path. The ledger is gitignored, so this report is the copy a later reader can see.
+Print, per plan: path, tier, units completed, audit results, any `HALT`, every ledger Ruling (`high` first, as written), residual findings, PR URLs (or "no PRs opened; rerun this command to open them"), and the ledger path. The ledger is gitignored, so this report is the copy a later reader can see.
 
 End by telling the user to start a new session for the next phase, such as review or merge, and
 pass it the ledger path, so that phase starts from the ledger rather than this session's context.
@@ -169,6 +182,6 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
 
 - One writer at a time, on the checked-out unit branch. A later unit's branch does not exist until the earlier unit has committed.
 - The brief file is the unit's requirements. The task prompt points at it.
-- Where the plan and the code disagree, the code wins. Record the disagreement. If the unit then cannot be implemented as written, `HALT` and ask.
+- Where the plan and the code disagree, the code wins. Record the disagreement as a Ruling. If the unit then cannot be implemented as written, `HALT` and ask.
 - Reviewer agents have `edit: deny`. If you ask one to change a file, the tool will fail.
 - When the project has `scripts/check_conventions.py`, every unit's gate also runs `python3 scripts/check_conventions.py`.

@@ -46,6 +46,10 @@ In Claude Code, use `rs-improve-plan` and `rs-explain-plan` for the same jobs.
 creates relative links in OpenCode and Antigravity without replacing their
 client-specific skill directories. `make inventory` checks that command ports
 and shared skills exist, not whether their bodies have equivalent meaning.
+It also runs `scripts/harness_integrity/plan_contract.py`, which fails when
+a port of `rs-plan-from-brainstorm`, `rs-improve-plan`, or `rs-implement-plan`
+drops a phrase the plan format depends on (`Repo state planned against:`,
+`+ uncommitted changes`, `Plan has no usable base SHA`, `Ruling:`).
 
 ## Installing and releasing
 

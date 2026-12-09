@@ -24,6 +24,7 @@ link-skills:
 
 inventory:
 	python3 scripts/harness_integrity/ai_tools_inventory.py
+	python3 scripts/harness_integrity/plan_contract.py
 
 test:
 	uv run pytest -q scripts/tests

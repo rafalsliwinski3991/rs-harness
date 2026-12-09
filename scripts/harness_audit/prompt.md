@@ -54,8 +54,10 @@ sentences, and the fix.
 6. **A model the harness runs that does not belong to it.** A `model:` setting in an agent or
    command, an instruction to spawn or run an agent with a given model, or a command line with
    `--model`, naming a model that the owning harness cannot run (Claude Code runs `claude-*` ids and
-   the aliases `sonnet`, `opus`, `haiku`; OpenCode runs the `<provider>/<model>` ids its config
-   provides, such as `opencode-go/glm-5.3-flash`; Antigravity subagents use `Model: "inherit"`). Model ids inside example application code in a
+   the aliases `sonnet`, `opus`, `haiku`, `fable`; OpenCode runs the `<provider>/<model>` ids its config
+   provides, such as `opencode-go/glm-5.3-flash`; Copilot custom agents name catalog models by display
+   name, alone or as a fallback list, such as `[Claude Opus 5.5, Claude Sonnet 5.5]`; Antigravity
+   subagents use `Model: "inherit"`). Model ids inside example application code in a
    skill (for example `create_agent(model="...")`) are not harness models and are never a finding.
 
 Not findings: style, tone, length, wording preferences, typos that change no meaning, and anything

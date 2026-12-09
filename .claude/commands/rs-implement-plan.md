@@ -71,12 +71,22 @@ Write the scout's table and blockers into the ledger verbatim.
 
 For every plan, also record in the ledger: the base branch (`gh repo view --json defaultBranchRef
 --jq .defaultBranchRef.name` unless the user named another) and the stack slug; the staleness result
-from `git fetch` then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`, the base branch as it stood when the plan file was last written (re-read a cited line only
+from `git fetch` then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is the base branch as the plan's author saw it (below) (re-read a cited line only
 when that log touches its file; an empty log is a clean result, not a skipped check); a conflict
 table with one row per pair of units that share a file or public interface, naming what one produces
 and the other consumes (rule on nothing; a contradiction that blocks implementation is a checkpoint
 question); and the operator actions the plan needs before a live gate (API keys, credits, billed
 tiers, a running database; an empty list is valid).
+
+`<plan-base>` comes from the plan's `Repo state planned against: <sha>` line. When the line exists,
+`git cat-file -e <sha>^{commit}` succeeds, and `git merge-base <sha> origin/<base>` prints a commit,
+`<plan-base>` is that commit; if `git rev-list --count origin/<base>..<sha>` is above zero, also write
+`Plan base <sha> carries <N> commits not on <base>; the plan may assume code the base lacks.` to the
+ledger. Otherwise `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`,
+and you write `Plan has no usable base SHA; staleness estimated from the plan file's date.` to the
+ledger. If the line ends in `+ uncommitted changes`, also write `Plan was drafted on uncommitted
+changes over <sha>; the plan may assume code the base lacks.` to the ledger. Show every warning at
+the checkpoint.
 
 Then map every plan unit to its **sources**: the Asana tasks, GitHub issues, and Aikido issues it
 delivers. Take them from the unit itself (plans made by `rs-plan-from-asana` and
@@ -89,7 +99,7 @@ plan's Scope. Record the map in the ledger. A unit left with no source is a chec
 
 Present every plan in one checkpoint. For a **lightweight plan**, show the direct pre-flight note;
 for a **standard or full plan**, show the scout's table and blockers and ask which task or commit
-its run should start from. For every plan, show the unit-to-source map and ask for the source of
+its run should start from. Show any staleness warning from Step 1 beside its plan. For every plan, show the unit-to-source map and ask for the source of
 any unit that has none. Show each plan's conflict table and operator checklist, and ask whether the
 checklist is done: a live gate whose key or credit is missing stays blocked, and you do not start a
 later unit to get around it. Then ask once, for all plans, whether to proceed, and how Step 6 opens each
@@ -97,6 +107,19 @@ plan's pull requests:
 - **a stack**, one PR per unit, or **one PR** for the whole plan, which suits a small or simple plan;
 - or **none**, where the unit branches stay local and unpushed;
 - and, for a stack or one PR, whether it opens as **draft** or **ready for review**.
+
+For a standard or full plan, show the models the spawns after this checkpoint will use, and let the
+user change any of them; an answer that says nothing about models keeps these defaults:
+
+| Role | Default |
+|---|---|
+| `rs-plan-implementer`, `rs-commit-auditor`, a standard plan's `rs-correctness-lens` | the agent's own setting (Sonnet 5.5, medium) |
+| a full plan's three lenses | `opus`, `high` |
+
+The `scout` has already run, on its own setting. A change names a role, a model (`haiku`, `sonnet`,
+`opus`, `fable`), and optionally an effort (`low`, `medium`, `high`, `xhigh`, `max`). Keep the
+default for a change you cannot read that way and log a `Plan` Ruling; do not ask again. Record the
+result in the ledger as `Models: <role>=<model>/<effort>, …`.
 
 Begin implementing only after the user answers. If the user does not respond, the run does not start.
 
@@ -162,6 +185,21 @@ For each unit of work:
 5. For a standard plan, run Step 4 only when the scout marked the unit `moderate` or `high`. For a
    full plan, run Step 4 after every unit. A lightweight plan does not require a per-unit audit unless
    implementation reveals a concrete risk that escalates its tier.
+
+### Rulings
+
+A Ruling is any decision inside the approved scope that the plan's text did not make for you: the
+code won over the plan, you resolved a pre-flight conflict, you judged an audit or lens finding of any
+severity wrong or deferred it, or you fixed forward where another fix was possible. Write each to the
+ledger when you make it, as one line:
+
+    <scope>: Ruling: <what you decided> — <why> — if wrong: <what breaks> [high|low]
+
+`<scope>` is `Unit <NN>`, or `Plan` for a decision no single unit owns (a pre-flight conflict, a
+checkpoint answer, a lens finding across units). Mark it `high` when a wrong call would ship a defect
+or change behavior someone relies on, `low` otherwise. A `HALT` is not a Ruling: a decision that
+would widen the scope still stops the run. For a full plan, copy every decision the implementer's
+report lists into the ledger as a Ruling.
 
 ## Step 4 — Per-unit audit
 
@@ -259,6 +297,8 @@ checkpoint.
      audit verdicts and every Minor kept, and every live or smoke gate still failing or open;
    - for a full plan, the unit report's RED evidence;
    - the final-review lens findings on the unit's files and what was done with each;
+   - the unit's Rulings from the ledger, `high` first, for its "Review findings" section; the bottom
+     unit's PR (or the one PR) also carries the `Plan` Rulings;
    - the diff (`unit-<NN>.diff`, or `git diff <parent>..<branch>`);
    - the unit's sources from the ledger's source map, and which later units list the same GitHub issue.
      A unit the user confirmed at the checkpoint has no source gets `- None (confirmed at checkpoint)`.
@@ -276,7 +316,8 @@ ledger is gitignored, so anything that exists only there is invisible to any lat
 lightweight plans, record the lead's final self-review instead.
 
 Report to the user, per plan: the plan path and tier, tasks or commits made, units audited and what
-the audits found, what was fix-forwarded, any `HALT` you hit, the outstanding applicable review
+the audits found, what was fix-forwarded, any `HALT` you hit, every ledger
+Ruling (`high` first, as written; the list holds every Ruling in the ledger), the outstanding applicable review
 findings you did **not** act on, the PR URLs with their sources (or "no PRs opened; rerun this command to open them"), and the ledger path.
 
 End by telling the user to start a new session for the next phase, such as review or merge, and
@@ -286,8 +327,12 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
 
 ## Standing rules
 
-- Every spawned subagent (`scout`, `auditor`, `rs-plan-implementer`, and all three lenses) runs on Sonnet 5.5 at
-  medium effort; no other model or effort level.
+- Spawn by the ledger's `Models:` line. Pass `model` and `effort` only for a role it sets away from
+  the agent's own setting (by default, a full plan's three lenses: `opus`, `high`); otherwise pass
+  neither, so the agent's pinned frontmatter applies. Write each spawn's resolved model from the
+  Agent result to the ledger, and log a Ruling when it differs from what you asked for. Per-spawn
+  `effort` needs Claude Code 2.1.292 or later and yields to `CLAUDE_CODE_EFFORT_LEVEL`; note either
+  in the ledger when it applies.
 - Lightweight and standard: you are the only writer. Full: `rs-plan-implementer` is the only writer, one
   at a time, on the checked-out unit branch. A review agent has no write tools; asking one to change a
   file will fail.
@@ -298,4 +343,4 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
   `python3 scripts/check_conventions.py`.
 - Mark a behavior change done only once the failing focused test, green validation, and applicable
   gate are recorded.
-- Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger.
+- Where the plan and the code disagree, the code wins, and the disagreement goes in the ledger as a Ruling.
