@@ -3,7 +3,7 @@ name: rs-implement-plan
 description: "Implement one or more written plans with TDD and tiered review, then open each plan's sourced pull requests as a stack or one PR"
 argument-hint: <plan-path>...
 agent: agent
-tools: ["context7/*", "edit", "execute", "read", "search"]
+tools: ["agent", "context7/*", "edit", "execute", "read", "search"]
 ---
 
 Input: the text the user typed after the command. Every path in it is a plan; run them all, in the
@@ -12,8 +12,9 @@ from the base branch, final review, and pull requests. Steps 1 and 2 cover every
 3–6 then run for one plan at a time, and the next plan starts from a fresh checkout of the base
 branch. Step 7 reports on all of them.
 
-You are the implementer and the only writer. This port dispatches no subagents, so every review role
-is a separate pass of yours over a diff file, and you apply the fixes yourself. You also write the ledger, the diff files, and the pull-request bodies.
+You are the implementer and the only writer. This port dispatches one subagent: a full plan's final
+review runs in the custom agent `rs-plan-final-review` (Step 5). Every other review role is a
+separate pass of yours over a diff file, and you apply the fixes yourself. You also write the ledger, the diff files, and the pull-request bodies.
 
 Workspace, one directory per plan: `docs/harness_logs/copilot/<plan-filename-stem>/` (gitignored; create it if missing). Files:
 
@@ -101,6 +102,11 @@ Ask how Step 6 opens the pull requests:
 - **a stack**, one PR per unit, or **one PR** for the whole plan;
 - or **none**, leaving the branches local and unpushed;
 - and **draft** or **ready for review**.
+
+For a full plan, say that its final review runs in the custom agent `rs-plan-final-review`, on the
+first model of its file's list this account can use (Claude Opus 5.5, then Claude Sonnet 5.5), and
+that this port cannot change it per run. Everything else runs on this session's model. Record both in
+the ledger as `Models: final-review=rs-plan-final-review agent, rest=<session model>`.
 
 Begin implementing only after the user answers. If the user does not respond, the run does not start.
 
@@ -204,8 +210,11 @@ After the last plan unit, review the result against the branch diff
 - **Lightweight plan** -- review the final diff yourself against its scope and focused validation.
   Make a lens pass only when a concrete finding escalates the work.
 - **Standard plan** -- make exactly one `rs-correctness-lens` pass, using the correctness brief below.
-- **Full plan** -- make all three lens passes, one after another, each as a separate review pass you
-  make yourself over `branch.diff`.
+- **Full plan** -- run the custom agent `rs-plan-final-review` as a subagent (in VS Code, with the
+  `agent` tool), giving it the plan path and `branch.diff`; it makes all three lens passes and
+  returns their findings. When it cannot be run (VS Code runs custom agents as subagents only when
+  its `chat.customAgentInSubagent.enabled` setting is on), make the three passes yourself, one after
+  another, over `branch.diff`, and log a `Plan` Ruling saying the agent was unavailable.
 
 - `rs-correctness-lens` — broken call sites, deletions whose callers survive, behaviour that silently
   changed, error and state paths that differ from before.
@@ -222,7 +231,7 @@ plan makes only the first pass.
 
 Write `branch.diff` first and review that file. Fix substantive findings in one wave before
 completing the run. For a behavior change, use the TDD rule; in all
-cases rerun the focused validation and applicable gate. Then rerun the same lens pass on the fix diff. A
+cases rerun the focused validation and applicable gate. Then rerun the same lens pass (for a full plan, `rs-plan-final-review`) on the fix diff. A
 finding that contradicts the approved plan is a `HALT`; stop and ask the user rather than silently
 expanding scope. Any other residual failure or substantive finding stops the run the same way: show it
 and ask the user before Step 6. Only minor residuals go in the ledger and the Step 7 report; there is no

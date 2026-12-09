@@ -106,6 +106,19 @@ plan's pull requests:
 - or **none**, where the unit branches stay local and unpushed;
 - and, for a stack or one PR, whether it opens as **draft** or **ready for review**.
 
+Show the models the spawns after this checkpoint will use, and let the user change any of them; an
+answer that says nothing about models keeps these defaults:
+
+| Role | Default |
+|---|---|
+| `rs-plan-implementer`, `rs-commit-auditor`, a standard plan's `rs-correctness-lens` | the agent's own setting (Sonnet 5.5, medium) |
+| a full plan's three lenses | `opus`, `high` |
+
+The `scout` has already run, on its own setting. A change names a role, a model (`haiku`, `sonnet`,
+`opus`, `fable`), and optionally an effort (`low`, `medium`, `high`, `xhigh`, `max`). Keep the
+default for a change you cannot read that way and log a `Plan` Ruling; do not ask again. Record the
+result in the ledger as `Models: <role>=<model>/<effort>, …`.
+
 Begin implementing only after the user answers. If the user does not respond, the run does not start.
 
 ## Step 3 — Implementation
@@ -312,8 +325,12 @@ pass it the ledger path, so that phase starts from the ledger rather than this s
 
 ## Standing rules
 
-- Every spawned subagent (`scout`, `auditor`, `rs-plan-implementer`, and all three lenses) runs on Sonnet 5.5 at
-  medium effort; no other model or effort level.
+- Spawn by the ledger's `Models:` line. Pass `model` and `effort` only for a role it sets away from
+  the agent's own setting (by default, a full plan's three lenses: `opus`, `high`); otherwise pass
+  neither, so the agent's pinned frontmatter applies. Write each spawn's resolved model from the
+  Agent result to the ledger, and log a Ruling when it differs from what you asked for. Per-spawn
+  `effort` needs Claude Code 2.1.292 or later and yields to `CLAUDE_CODE_EFFORT_LEVEL`; note either
+  in the ledger when it applies.
 - Lightweight and standard: you are the only writer. Full: `rs-plan-implementer` is the only writer, one
   at a time, on the checked-out unit branch. A review agent has no write tools; asking one to change a
   file will fail.
