@@ -2,11 +2,11 @@
 
 Plans are an interface between commands. The planning commands write a
 `Repo state planned against:` line, and rs-implement-plan reads it to measure
-staleness, warning with `Plan has no usable base SHA` when it cannot, and
-rs-implement-plan writes `Ruling:` lines that its report and pull requests
-list. Each port of these commands must keep the phrase, or the commands stop understanding each
-other in that harness. Only the phrase is checked; the instructions around it
-are reviewed by hand and by the harness audit.
+staleness, warning with `Plan has no usable base SHA` when it cannot. It also
+writes `Ruling:` lines that its report and pull requests list. Each port of
+these commands must keep these phrases, or the commands stop understanding each
+other in that harness. Only the phrases are checked; the instructions
+around them are reviewed by hand and by the harness audit.
 
 Run from the repository root: `make inventory`.
 """

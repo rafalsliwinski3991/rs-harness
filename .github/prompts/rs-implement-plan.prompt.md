@@ -104,9 +104,11 @@ Ask how Step 6 opens the pull requests:
 - and **draft** or **ready for review**.
 
 For a full plan, say that its final review runs in the custom agent `rs-plan-final-review`, on the
-first model of its file's list this account can use (Claude Opus 5.5, then Claude Sonnet 5.5), and
-that this port cannot change it per run. Everything else runs on this session's model. Record both in
-the ledger as `Models: final-review=rs-plan-final-review agent, rest=<session model>`.
+first model of its file's list this account can use (Claude Opus 5.5, then Claude Sonnet 5.5; this
+session's model when neither matches), that this port cannot change it per run, and that VS Code runs
+it only when its `chat.customAgentInSubagent.enabled` setting is on. Everything else runs on this
+session's model. Record both in the ledger as
+`Models: final-review=rs-plan-final-review agent, rest=<session model>`.
 
 Begin implementing only after the user answers. If the user does not respond, the run does not start.
 
@@ -211,10 +213,10 @@ After the last plan unit, review the result against the branch diff
   Make a lens pass only when a concrete finding escalates the work.
 - **Standard plan** -- make exactly one `rs-correctness-lens` pass, using the correctness brief below.
 - **Full plan** -- run the custom agent `rs-plan-final-review` as a subagent (in VS Code, with the
-  `agent` tool), giving it the plan path and `branch.diff`; it makes all three lens passes and
+  `agent` tool), giving it the full paths of the plan and `branch.diff`; it makes all three lens passes and
   returns their findings. When it cannot be run (VS Code runs custom agents as subagents only when
   its `chat.customAgentInSubagent.enabled` setting is on), make the three passes yourself, one after
-  another, over `branch.diff`, and log a `Plan` Ruling saying the agent was unavailable.
+  another, over `branch.diff`, log a `Plan` Ruling saying the agent was unavailable, and change the ledger's `Models:` line to `final-review=self, rest=<session model>`.
 
 - `rs-correctness-lens` — broken call sites, deletions whose callers survive, behaviour that silently
   changed, error and state paths that differ from before.

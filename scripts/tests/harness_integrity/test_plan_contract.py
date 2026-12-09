@@ -51,7 +51,10 @@ def test_implement_port_without_ruling_is_reported(tmp_path):
     # Arrange
     _complete_tree(tmp_path)
     port = tmp_path / ".github/prompts/rs-implement-plan.prompt.md"
-    port.write_text(port.read_text().replace("Ruling:", "Decision:"), encoding="utf-8")
+    port.write_text(
+        port.read_text(encoding="utf-8").replace("Ruling:", "Decision:"),
+        encoding="utf-8",
+    )
 
     # Act
     gaps = plan_contract.find_contract_gaps(tmp_path)

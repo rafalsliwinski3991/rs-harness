@@ -106,8 +106,8 @@ plan's pull requests:
 - or **none**, where the unit branches stay local and unpushed;
 - and, for a stack or one PR, whether it opens as **draft** or **ready for review**.
 
-Show the models the spawns after this checkpoint will use, and let the user change any of them; an
-answer that says nothing about models keeps these defaults:
+For a standard or full plan, show the models the spawns after this checkpoint will use, and let the
+user change any of them; an answer that says nothing about models keeps these defaults:
 
 | Role | Default |
 |---|---|
