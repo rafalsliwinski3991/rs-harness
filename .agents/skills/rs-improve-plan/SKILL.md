@@ -171,11 +171,14 @@ The new version keeps the previous version's tier and appropriate section struct
 plans keep scope, change steps, validation, and applicable follow-up; standard plans keep scope,
 file responsibilities, ordered tasks, and test/follow-up notes; full plans keep scope summary,
 file responsibilities, ordered commits with before/after code, test plan, migration and rollout
-notes, and open questions. Add one more section immediately after the title:
+notes, and open questions. Directly under the title, write
+`Repo state planned against: <full sha> (<branch>)` from `git rev-parse HEAD` and
+`git branch --show-current` (`detached` when that prints nothing) as they stood for this audit,
+replacing the previous version's line if it had one. Then add one more section immediately after it:
 
 **Changelog (v`<N>` → v`<N+1>`)** — one entry per substantive change from this round, each stating
 what changed, which finding drove it (scout staleness, a named lens finding, or the simplification
-pass), and why. Include
+pass), and why. The first entry is always `Repo state: <previous sha, or none> → <new sha>`. Include
 entries for commits marked `already applied` or `partially applied` by the scout and how the new
 version accounts for that (mark them done and adjust the remaining ordering, rather than re-proposing
 finished work). If a finding was surfaced but you rejected it, say so here with the reason, the same

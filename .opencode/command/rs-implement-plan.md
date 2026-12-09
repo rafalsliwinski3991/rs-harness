@@ -44,7 +44,9 @@ For a **standard or full plan**, also write a pre-flight table in the ledger, on
 
 Resolve the base branch with `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`, unless the user named another. Record a stable stack slug. The plan's slug wins when it names one.
 
-Run `git fetch`. Then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`, the base branch as it stood when the plan file was last written. Re-read a cited line only when that log touches the file. Write the result in the ledger. An empty log is a clean staleness result, not a skipped check.
+Run `git fetch`. Then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is the base branch as the plan's author saw it. Re-read a cited line only when that log touches the file. Write the result in the ledger. An empty log is a clean staleness result, not a skipped check.
+
+`<plan-base>` comes from the plan's `Repo state planned against: <sha>` line. When the line exists, `git cat-file -e <sha>^{commit}` succeeds, and `git merge-base <sha> origin/<base>` prints a commit, `<plan-base>` is that commit; if `git rev-list --count origin/<base>..<sha>` is above zero, also write `Plan base <sha> carries <N> commits not on <base>; the plan may assume code the base lacks.` to the ledger. Otherwise `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`, and you write `Plan has no usable base SHA; staleness estimated from the plan file's date.` to the ledger. Show either warning at the checkpoint.
 
 Write a conflict table: one row per pair of units that share a file or a public interface, naming what one produces and the other consumes. One row per unit whose tests and code disagree inside the plan. Rule on nothing. This table is for you; a contradiction that blocks implementation is a checkpoint question.
 
@@ -56,7 +58,7 @@ Map every unit to its Asana tasks, GitHub issues, and Aikido issues. A unit that
 
 Stop. This is the only scheduled stop. Use the `question` tool. If that tool is unavailable, ask in text and wait. Do not start on silence.
 
-Show, for every plan: tier, the pre-flight table and blockers (standard or full), staleness, conflict table, source gaps, and the operator checklist. Ask which unit to start from (for a standard or full plan, from the table), how Step 5 opens the pull requests (**a stack**, one PR per unit, **one PR** for the whole plan, or **none**, leaving the branches local; and **draft** or **ready for review**), and whether the checklist is done. Begin Step 3 only after the user answers.
+Show, for every plan: tier, the pre-flight table and blockers (standard or full), staleness with any warning from Step 1, conflict table, source gaps, and the operator checklist. Ask which unit to start from (for a standard or full plan, from the table), how Step 5 opens the pull requests (**a stack**, one PR per unit, **one PR** for the whole plan, or **none**, leaving the branches local; and **draft** or **ready for review**), and whether the checklist is done. Begin Step 3 only after the user answers.
 
 A live gate whose key or credit is missing stays blocked. Do not start the next unit to get around it.
 

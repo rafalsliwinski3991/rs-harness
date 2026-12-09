@@ -66,12 +66,20 @@ Write the pass's table and blockers into the ledger verbatim.
 
 Also record in the ledger: the base branch (`gh repo view --json defaultBranchRef --jq
 .defaultBranchRef.name` unless the user named another) and the stack slug; the staleness result from
-`git fetch` then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`, the base branch as it stood when the plan file was last written (re-read a cited line only when that
+`git fetch` then `git log --name-only <plan-base>..origin/<base>`, where `<plan-base>` is the base branch as the plan's author saw it (below) (re-read a cited line only when that
 log touches its file; an empty log is a clean result, not a skipped check); a conflict table with one
 row per pair of units that share a file or public interface, naming what one produces and the other
 consumes (rule on nothing; a contradiction that blocks implementation is a checkpoint question); and
 the operator actions the plan needs before a live gate (API keys, credits, billed tiers, a running
 database; an empty list is valid).
+
+`<plan-base>` comes from the plan's `Repo state planned against: <sha>` line. When the line exists,
+`git cat-file -e <sha>^{commit}` succeeds, and `git merge-base <sha> origin/<base>` prints a commit,
+`<plan-base>` is that commit; if `git rev-list --count origin/<base>..<sha>` is above zero, also write
+`Plan base <sha> carries <N> commits not on <base>; the plan may assume code the base lacks.` to the
+ledger. Otherwise `<plan-base>` is `git rev-list -1 --before="$(date -r <plan-path> -Iseconds)" origin/<base>`,
+and you write `Plan has no usable base SHA; staleness estimated from the plan file's date.` to the
+ledger. Show either warning at the checkpoint.
 
 Then map every plan unit to its **sources**: the Asana tasks, GitHub issues, and Aikido issues it
 delivers. Take them from the unit itself (plans made by `rs-plan-from-asana` and
@@ -84,7 +92,7 @@ plan's Scope. Record the map in the ledger. A unit left with no source is a chec
 
 Present every plan in one checkpoint. For a **lightweight plan**, show the direct pre-flight note. For a
 **standard or full plan**, show the pass's table and blockers, then ask which task or commit its
-run should start from. Ask once, for all plans, whether to proceed. Show the unit-to-source map and ask for the source of
+run should start from. Show any staleness warning from Step 1 beside its plan. Ask once, for all plans, whether to proceed. Show the unit-to-source map and ask for the source of
 any unit that has none. Also show the conflict table and operator checklist and ask whether the
 checklist is done: a live gate whose key or credit is missing stays blocked, and you do not start a
 later unit to get around it.

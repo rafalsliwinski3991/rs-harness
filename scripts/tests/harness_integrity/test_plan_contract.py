@@ -1,0 +1,71 @@
+from pathlib import Path
+
+from harness_integrity import plan_contract
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _write_ports(root: Path, name: str, text: str) -> None:
+    for port in plan_contract.PORT_PATHS:
+        target = root / port.format(name=name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+
+def _complete_tree(root: Path) -> None:
+    for name, phrases in plan_contract.REQUIRED_PHRASES.items():
+        _write_ports(root, name, "\n".join(phrases))
+
+
+def test_complete_ports_have_no_gaps(tmp_path):
+    """Every port holding every required phrase reports nothing."""
+    # Arrange
+    _complete_tree(tmp_path)
+
+    # Act
+    gaps = plan_contract.find_contract_gaps(tmp_path)
+
+    # Assert
+    assert gaps == []
+
+
+def test_port_without_base_sha_phrase_is_reported(tmp_path):
+    """A planning port that stops writing the base-SHA line is named with the phrase."""
+    # Arrange
+    _complete_tree(tmp_path)
+    port = tmp_path / ".opencode/command/rs-plan-from-brainstorm.md"
+    port.write_text("no header rule", encoding="utf-8")
+
+    # Act
+    gaps = plan_contract.find_contract_gaps(tmp_path)
+
+    # Assert
+    assert gaps == [
+        ".opencode/command/rs-plan-from-brainstorm.md: "
+        "missing 'Repo state planned against:'"
+    ]
+
+
+def test_missing_port_file_is_reported(tmp_path):
+    """A port that does not exist is one gap, not one per phrase."""
+    # Arrange
+    _complete_tree(tmp_path)
+    (tmp_path / ".agents/skills/rs-implement-plan/SKILL.md").unlink()
+
+    # Act
+    gaps = plan_contract.find_contract_gaps(tmp_path)
+
+    # Assert
+    assert gaps == [".agents/skills/rs-implement-plan/SKILL.md: missing file"]
+
+
+def test_repository_ports_keep_plan_contract():
+    """The checked-in harness itself satisfies the contract."""
+    # Arrange
+    root = REPO_ROOT
+
+    # Act
+    gaps = plan_contract.find_contract_gaps(root)
+
+    # Assert
+    assert gaps == []

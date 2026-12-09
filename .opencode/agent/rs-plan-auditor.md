@@ -82,8 +82,8 @@ When the user asks what a plan is or means, cover:
   `rs-guidance-compliance-lens`, OpenCode critic, or lead finding) and whether it was accepted or
   rejected with a reason. Nothing a reviewer surfaced may be silently dropped — flag it if it was.
 - **Repo state.** Plans usually record the commit they were planned against
-  (`Repo state planned against:` line). Use it to judge staleness. Improved plans must have it;
-  a v1 plan that omits it is a note, not a failure of the planning command's written contract.
+  (`Repo state planned against:` line). Use it to judge staleness. Every planning command writes
+  it; a plan that omits it predates that rule: a note, not a failure.
 
 ## Auditing a plan
 

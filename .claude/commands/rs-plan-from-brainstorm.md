@@ -127,6 +127,15 @@ Open every plan, whatever its tier, by naming its tier and the brainstorm path i
 for issue or task input, the source set), so later commands never have to infer them. Every tier also carries an
 **Approved structure and naming** section: the tree and naming rules agreed in Step 2.
 
+Directly under the plan's title, record the commit you planned against, from `git rev-parse HEAD`
+and `git branch --show-current` (`detached` when that prints nothing) as they stand when you start
+drafting:
+
+    Repo state planned against: <full sha> (<branch>)
+
+`rs-implement-plan` measures staleness from this commit. Record the commit you read, even when it is
+not pushed; a commit the implementer's clone lacks falls back to the plan file's date.
+
 Write a **lightweight plan** to the output path with only:
 
 1. **Scope and non-goals** -- the intended behavior, what remains unchanged, and
