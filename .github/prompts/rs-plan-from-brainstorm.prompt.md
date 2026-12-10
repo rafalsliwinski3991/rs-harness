@@ -202,14 +202,16 @@ does not add unnecessary work, and matches the approved tree and naming rules. D
 information raises the plan to full scope.
 
 For a **standard plan**, perform the same self-review, then make one focused
-correctness review pass yourself. Read the actual source and tests and identify broken
-callers, behavior regressions, error-path gaps, and missing validation. Incorporate
+correctness review pass through Copilot CLI's `rubber-duck` agent. Its brief is to
+read the brainstorm, plan, actual source, and tests and identify broken callers,
+behavior regressions, error-path gaps, and missing validation. Incorporate
 supported findings. Do not expand to three passes unless new information raises
 the plan to full scope.
 
-For a **full plan**, once the plan file exists, make three separate review passes yourself, each over the
-brainstorm and the plan. In each, read the actual source files
-rather than trusting the plan's claims about them.
+For a **full plan**, once the plan file exists, make three separate review passes,
+each over the brainstorm and the plan. Make the correctness and domain/framework
+passes yourself; delegate the devil's advocate pass to `rubber-duck`. Each pass
+reads the actual source files rather than trusting the plan's claims about them.
 
 - **Correctness pass.** Does each commit leave the
   repo importable, runnable, and its tests passing? Hunt for deletions whose callers
@@ -228,20 +230,34 @@ rather than trusting the plan's claims about them.
 Each pass yields findings ranked by severity, each with a file path, a line, and a
 concrete failure scenario. No style notes, no praise.
 
+For the delegated pass, use `task` with `agent_type: "rubber-duck"` and the
+configured subagent defaults. Give it the brainstorm and plan paths, applicable
+repository guidance, and the tier's brief above. Require read-only findings:
+no file writes, commits, or implementation. Wait for the result and verify every
+finding against the plan and sources. You remain the only writer. A critique may
+challenge a premise but cannot override a settled decision: ask the user before
+making any change that would reopen one. If the agent is disabled, unavailable,
+or fails, make the same pass yourself and report it as a self-review fallback,
+not an independent critique. This replaces one existing pass; it adds no pass
+and leaves lightweight plans self-reviewed.
+
 ## Step 5 — Revise
 
 For a full plan, revise it yourself with what the passes surfaced. Add an **Open
 questions and rejected objections** section recording every finding, whether you
 accepted it, and why. Do not make a fourth pass. For a lightweight plan, correct
 any self-review finding inline and add only genuine unresolved questions. For a
-standard plan, correct supported review findings inline and record only genuine
-unresolved questions or rejected objections.
+standard plan, correct supported review findings inline and record each critic
+finding as accepted, rejected, or awaiting a user decision, with the reason.
+Include the same disposition for delegated findings in a full plan's **Open
+questions and rejected objections** section.
 
 Stop before implementing. Ask the user to review and explicitly approve the written
 plan before handing it to `$rs-implement-plan`.
 
 Report back: the plan path, whether it was lightweight, standard, or full, the task
-or commit count where applicable, and the findings you accepted.
+or commit count where applicable, the findings you accepted, and whether the
+delegated review ran independently or used a self-review fallback, when applicable.
 
 Then tell the user to start a new session for implementation and pass it the plan path, so
 implementation starts from the plan rather than this session's context.

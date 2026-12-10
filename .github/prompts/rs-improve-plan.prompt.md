@@ -8,7 +8,7 @@ tools: ["context7/*", "edit", "execute", "read", "search", "web"]
 
 Input: the text the user typed after the command. The plan is the first path in the input.
 
-You are the **auditor and reviser**. You are the only writer in this run. Every review pass you make
+You are the **auditor and reviser**. You are the only writer in this run. Every read-only review pass
 exists to check the plan, never to change it.
 
 Run log: `docs/harness_logs/copilot/<YYYYMonDD>_<plan-filename-stem>/review.md` (create the run
@@ -196,8 +196,12 @@ Step 5 final critique.
 
 Runs for **every tier** — lightweight, standard, and full — once the new version exists on disk.
 
-Make one fresh, read-only review pass you make yourself over the new plan and the repository files. Do
-not modify files, create commits, or run destructive commands in it. Work from the new plan path, the
+Delegate this one fresh, read-only review pass to Copilot CLI's `rubber-duck`
+agent using `task` with `agent_type: "rubber-duck"` and the configured subagent
+defaults. This replaces the final self-critique; it is not an additional pass.
+Give the critic the following brief:
+
+Do not modify files, create commits, or run destructive commands. Work from the new plan path, the
 previous version's path, and the plan tier, and read the actual repository files rather than trusting
 either plan's description of the code. Produce severity-ranked findings only — each with a file path, a
 line in the plan or the source, and a concrete failure scenario — covering: proposed steps that would
@@ -212,7 +216,13 @@ versions and checked-out repository code remain the local constraints — do not
 those sources already establish. If Context7 is unavailable, say so and mark such findings as
 unverified instead of asserting them.
 
-Write the pass's findings into the run log verbatim. Then fix the new version in place: apply
+Wait for the result and verify each finding against the plan and live sources.
+If the agent is disabled, unavailable, or fails, make this same pass yourself and
+record it as a self-review fallback, not an independent critique. Findings that
+would change a settled decision go to the user under Step 1.
+
+Write the pass's findings into the run log verbatim, identifying the reviewer or
+fallback. Then fix the new version in place: apply
 every finding you accept, and add a changelog entry for each — accepted or rejected, with the reason
 — to the same **Changelog (v`<N>` → v`<N+1>`)** section. Do not create a further version file for
 this round, and do not make a second critique pass.
@@ -238,7 +248,8 @@ and the applicable review summary. For a standard or full plan, include the pre-
 (how many tasks or commits are already applied / partially applied / not started); for a lightweight
 plan, include the direct pre-flight and self-review result instead. Also report how many findings
 each applicable lens raised and how many you accepted, how many the final critique raised and how
-many you accepted, the simplifications you made, plus the
+many you accepted, whether that critique used `rubber-duck` or a self-review
+fallback, the simplifications you made, plus the
 run-log path.
 
 ---

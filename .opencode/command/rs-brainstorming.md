@@ -96,10 +96,25 @@ This applies to what you *ask*. The artifact is a durable engineering record and
 
 ## Round format
 
-Render user-facing rounds as Markdown, not as literal Markdown source. Put a blank line after
-the round heading and between the question context, each option block, and the Lean/Against it
-lines. Before sending, check that every `**` emphasis marker is paired around non-empty text and
-that no literal `**` markers remain outside code examples.
+Separate the **explanation** from the **answer control**. Show the context, worked
+examples, option blocks, and Lean/Against it lines in the main conversation as
+rendered Markdown. The template below describes that message; send it without
+the enclosing code fence. Put a blank line between blocks and use paired bold
+markers around question titles, option headings, and Pros/Cons labels.
+
+When a question tool is available, send the explanation immediately before
+calling it. Keep the dialog plain text: a one-line question, one decision per
+form, and short option labels matching the letters and consequences in the
+explanation (for example, "A - Answers from memory"). Keep any required
+descriptions to one short sentence. The main conversation holds the full
+trade-offs; the dialog only collects the answer. Use the tool's freeform answer
+support to preserve alternatives beyond the listed choices.
+
+Dialog height belongs to the client, not this workflow. Keep content out of the
+nested scroll area rather than trying to resize it with prompt text. For a batch,
+show the related questions together and collect each decision in a compact form,
+keeping its Q number. If no question tool is available, collect answers in the
+main conversation.
 
 ```
 ❓ **Q<n>** — **<short question title>**
@@ -110,7 +125,7 @@ that no literal `**` markers remain outside code examples.
 
 <If there are real alternatives, include one block per option:>
 
-Option <letter> — <consequence>
+**Option <letter> — <consequence>**
 **Pros**
 - <supported benefit>
 - Unverified: <what is missing> (if any)
