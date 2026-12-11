@@ -270,6 +270,11 @@ opened, marked SETTLED / OPEN / PRUNED.>
 verify before implementation, known accepted risks, and questions left undecided when
 closed early. They must survive into whatever plan follows.>
 
+## Design critique
+
+<For architectural artifacts, record each critique finding as accepted, rejected, or
+awaiting a user decision, with the reason. Preserve unresolved findings as flags.>
+
 ## Round log
 
 ### Round 1 — Q1: <title>
@@ -298,11 +303,15 @@ and bounded sessions keep their existing process. If the agent is disabled,
 unavailable, or fails, make the same focused pass yourself and label it as a
 self-review fallback, not an independent critique.
 
-Ask the user to review and explicitly approve the artifact, including the critique
-outcomes and any unresolved flags. Record their explicit approval and date in
-**Approved**; if they do not approve, leave it pending and do not hand off. Only
-after approval, hand it to `$rs-plan-from-brainstorm`: the artifact is the input to
-a plan, not the plan itself. Do not start implementing during this command.
+Before requesting final approval, show the user any critique-driven revisions and the
+disposition of each finding. For a finding that would reopen a settled decision,
+obtain the user's decision or explicitly carry it as an unresolved flag; never apply
+it silently. Ask the user to review and explicitly approve the revised artifact,
+including the critique outcomes and any unresolved flags. Record their explicit
+approval and date in **Approved**; if they do not approve, leave it pending and do
+not hand off. Only after approval, hand it to `$rs-plan-from-brainstorm`: the
+artifact is the input to a plan, not the plan itself. Do not start implementing
+during this command.
 
 After approval, tell the user to start a new session for planning and pass it the brainstorm
 doc's path, so the plan starts from the document rather than this session's context.
