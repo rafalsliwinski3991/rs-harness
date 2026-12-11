@@ -97,10 +97,32 @@ This applies to what you *ask*. The artifact is a durable engineering record and
 
 ## Round format
 
-Render user-facing rounds as Markdown, not as literal Markdown source. Put a blank line after
-the round heading and between the question context, each option block, and the Lean/Against it
-lines. Before sending, check that every `**` emphasis marker is paired around non-empty text and
-that no literal `**` markers remain outside code examples.
+Separate the **explanation** from the **answer control**. Show the context, worked
+examples, option blocks, and Lean/Against it lines in the main conversation as
+rendered Markdown. The template below describes that message; send it without
+the enclosing code fence. Put a blank line between blocks and use paired bold
+markers around question titles, option headings, and Pros/Cons labels.
+
+When a question tool is available, send the explanation immediately before
+calling it. Keep the dialog plain text: a one-line question, one decision per
+form, and short option labels matching the letters and consequences in the
+explanation (for example, "A - Answers from memory"). Keep any required
+descriptions to one short sentence. The main conversation holds the full
+trade-offs; the dialog only collects the answer. Use the tool's freeform answer
+support to preserve alternatives beyond the listed choices.
+
+Dialog height belongs to the client, not this workflow. Keep content out of the
+nested scroll area rather than trying to resize it with prompt text. For a batch,
+show the related questions together and collect each decision in a compact form,
+keeping its Q number. If no question tool is available, collect answers in the
+main conversation.
+
+In Copilot CLI, use `ask_user` for the answer control. Keep `message`, field
+`title` and `description`, and option display labels free of Markdown markup.
+Use one single-select string field with `oneOf` entries: stable values such as
+`A` and short plain-text titles such as "A - Answers from memory". For an open
+question, use one free-text string field. Re-explanations also belong in the
+main conversation, followed by the same compact question form.
 
 ```
 ❓ **Q<n>** — **<short question title>**
@@ -111,7 +133,7 @@ that no literal `**` markers remain outside code examples.
 
 <If there are real alternatives, include one block per option:>
 
-Option <letter> — <consequence>
+**Option <letter> — <consequence>**
 **Pros**
 - <supported benefit>
 - Unverified: <what is missing> (if any)
@@ -248,6 +270,11 @@ opened, marked SETTLED / OPEN / PRUNED.>
 verify before implementation, known accepted risks, and questions left undecided when
 closed early. They must survive into whatever plan follows.>
 
+## Design critique
+
+<For architectural artifacts, record each critique finding as accepted, rejected, or
+awaiting a user decision, with the reason. Preserve unresolved findings as flags.>
+
 ## Round log
 
 ### Round 1 — Q1: <title>
@@ -257,7 +284,34 @@ Lean was <X>. **User answered:** <Y>. **Pushed back on** <objection> → <held /
 
 When the session closes, do a final pass: record only answered decisions as **Settled decisions**. If the user closed early, move each remaining question to **Carried as flags**, marked **undecided**, retaining its number, question, options, and lean; empty **Current frontier** and set **Status** to Closed early with the count. Otherwise set it to Complete. Set **Approved** to pending. Make **Target design** describe the agreed outcome and its limits standalone, without presenting undecided items as decisions. Scan for contradictions, ambiguous requirements, and scope too large for one plan; correct issues or decompose the work.
 
-Ask the user to review and explicitly approve the artifact, including any unresolved flags. Record their explicit approval and date in **Approved**; if they do not approve, leave it pending and do not hand off. Only after approval, hand it to `$rs-plan-from-brainstorm`: the artifact is the input to a plan, not the plan itself. Do not start implementing during this command.
+Before asking for final approval of an **architectural** artifact, delegate one
+read-only critique to Copilot CLI's `rubber-duck` agent using `task` with
+`agent_type: "rubber-duck"`. Give it the artifact path and relevant repository
+guidance. Ask it to read the artifact and supporting sources and report only
+meaningful unsupported assumptions, contradictions, missed viable alternatives,
+and unnecessary scope, with evidence and the affected Q numbers. User preferences
+are constraints, not defects; unresolved flags remain unresolved. The critic must
+not write files or implement anything. Use the configured subagent defaults.
+
+Wait for the result and verify each finding against the artifact and sources.
+You remain the only writer: correct factual errors, and put any finding that
+would change a settled decision to the user before changing it. Add a **Design
+critique** section recording each finding as accepted, rejected, or awaiting a
+user decision, with the reason. Preserve unresolved findings as flags. Run this
+critique once at close, not after each question or again after revisions; spike
+and bounded sessions keep their existing process. If the agent is disabled,
+unavailable, or fails, make the same focused pass yourself and label it as a
+self-review fallback, not an independent critique.
+
+Before requesting final approval, show the user any critique-driven revisions and the
+disposition of each finding. For a finding that would reopen a settled decision,
+obtain the user's decision or explicitly carry it as an unresolved flag; never apply
+it silently. Ask the user to review and explicitly approve the revised artifact,
+including the critique outcomes and any unresolved flags. Record their explicit
+approval and date in **Approved**; if they do not approve, leave it pending and do
+not hand off. Only after approval, hand it to `$rs-plan-from-brainstorm`: the
+artifact is the input to a plan, not the plan itself. Do not start implementing
+during this command.
 
 After approval, tell the user to start a new session for planning and pass it the brainstorm
 doc's path, so the plan starts from the document rather than this session's context.
