@@ -160,7 +160,8 @@ def recorded_docs_dir(target: Path) -> str | None:
                 return parse_docs_dir(line.removeprefix(DOCS_DIR_KEY).strip())
             except ValueError as exc:
                 raise InstallRefused(
-                    f"nothing was written: {VERSION_FILE}: {exc}"
+                    f"nothing was written: {VERSION_FILE}: {exc}; "
+                    "to replace it, pass --docs-dir"
                 ) from None
     return DEFAULT_DOCS_DIR
 
@@ -490,7 +491,13 @@ def install(
 ) -> int:
     """Install into target; docs_dir None keeps the directory recorded there."""
     check_target(target, force)
-    previous = recorded_docs_dir(target)
+    replaces_invalid = False
+    try:
+        previous = recorded_docs_dir(target)
+    except InstallRefused:
+        if docs_dir is None:
+            raise
+        previous, replaces_invalid = None, True
     docs_dir = docs_dir or previous or DEFAULT_DOCS_DIR
     files = harness_files(source, harnesses)
     version = harness_version(source)
@@ -519,6 +526,17 @@ def install(
         if left:
             print(
                 f"warning: {', '.join(left)} files still use {previous}/; "
+                f"to update them: rerun with --only {','.join(left)}"
+            )
+    if replaces_invalid:
+        print(
+            f"warning: replaced an invalid docs-dir in {VERSION_FILE}; documents may "
+            "remain in the directory used before"
+        )
+        left = harnesses_left_behind(target, harnesses)
+        if left:
+            print(
+                f"warning: {', '.join(left)} files may still use another directory; "
                 f"to update them: rerun with --only {','.join(left)}"
             )
     template = _installed_path(LOG_TEMPLATE, docs_dir)

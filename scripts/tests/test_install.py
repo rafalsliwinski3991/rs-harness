@@ -736,9 +736,29 @@ def test_an_invalid_recorded_docs_dir_is_refused_before_any_write(
     _commit_all(target)
 
     # Act + Assert
-    with pytest.raises(install.InstallRefused, match="nothing was written"):
+    with pytest.raises(install.InstallRefused, match="nothing was written.*--docs-dir"):
         install.install(source, target, ALL_HARNESSES, force=False)
     assert not (target / ".claude").exists()
+
+
+def test_an_invalid_recorded_docs_dir_is_replaced_by_the_option(
+    source: Path, target: Path, capsys
+):
+    """The option must repair the file, or the only way out is to edit it by hand."""
+    # Arrange
+    install.install(source, target, ["claude", "copilot"], force=False)
+    _write(target, install.VERSION_FILE, "v1\ndocs-dir: ../outside\n")
+    _commit_all(target)
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ["claude"], force=False, docs_dir="tmp/docs")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert "warning: replaced an invalid docs-dir" in out
+    assert "rerun with --only copilot\n" in out
+    assert install.recorded_docs_dir(target) == "tmp/docs"
 
 
 @pytest.mark.parametrize(
