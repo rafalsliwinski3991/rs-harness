@@ -27,7 +27,8 @@ review, feedback, and pull-request workflows.
    folders there, and remembers it in `.rs-harness-version`, so later updates
    keep it; `--docs-dir docs` goes back. When you change it, reinstall every
    harness the project uses in the same run, and move existing documents
-   yourself: the installer only lists them. If the project already ignores the
+   yourself: the installer only lists the harnesses and documents left on the
+   old directory. If the project already ignores the
    directory (say, all of `tmp/`), git does not see the template there: run
    `git add -f <dir>/harness_logs/TEMPLATE.md`, as the installer suggests.
    Otherwise fresh clones lack it, and an update that changes it needs

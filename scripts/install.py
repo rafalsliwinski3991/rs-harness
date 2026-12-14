@@ -76,8 +76,9 @@ DOCS_DIR_KEY = "docs-dir: "
 ARTIFACT_DIRS = ["brainstorming", "plans", "harness_logs"]
 # The paths in the harness files that move with the docs directory.
 _ARTIFACT_PATH_RE = re.compile(rf"\bdocs/(?=(?:{'|'.join(ARTIFACT_DIRS)})\b)".encode())
-# Kept to characters that need no quoting in a shell, Markdown or .gitignore.
-_DOCS_DIR_RE = re.compile(r"[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*")
+# Kept to characters that need no quoting in a shell, Markdown or .gitignore, and
+# no leading "-", which a command would read as an option.
+_DOCS_DIR_RE = re.compile(r"(?!-)[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*")
 _OLD_SKILLS = [
     "codebase-design",
     "pr-description",
@@ -136,10 +137,14 @@ class InstallRefused(Exception):
 def parse_docs_dir(value: str) -> str:
     """The normalized directory, relative to the target, for generated docs."""
     path = PurePosixPath(value).as_posix()
-    if not _DOCS_DIR_RE.fullmatch(path) or {".", ".."} & set(path.split("/")):
+    # Lowercased because git also protects .GIT, the same folder on some systems.
+    if not _DOCS_DIR_RE.fullmatch(path) or {".", "..", ".git"} & set(
+        path.lower().split("/")
+    ):
         raise ValueError(
-            "the docs directory must be relative to the project root and inside it, "
-            f"using only letters, digits, '.', '_', '-' and '/'; got {value!r}"
+            "the docs directory must be relative to the project root, inside it and "
+            "outside .git, using only letters, digits, '.', '_', '-' and '/', and "
+            f"not starting with '-'; got {value!r}"
         )
     return path
 
@@ -305,6 +310,12 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
     """Problems with the planned writes; each maps a path to whether it differs."""
     conflicts = []
     for rel in sorted(planned):
+        for parent in PurePosixPath(rel).parents:
+            if parent.as_posix() in planned:
+                conflicts.append(
+                    f"{rel}: would go inside {parent}, which the installer writes as "
+                    "a file; choose another --docs-dir"
+                )
         blocker = _blocking(target, rel)
         if blocker is not None:
             what = "a directory" if blocker == rel else f"in the way of {rel}"
@@ -419,6 +430,15 @@ def artifacts_left_behind(target: Path, docs_dir: str) -> list[str]:
     ]
 
 
+def harnesses_left_behind(target: Path, harnesses: list[str]) -> list[str]:
+    """Harnesses the target has installed that are not among these."""
+    return [
+        name
+        for name, dirs in HARNESSES.items()
+        if name not in harnesses and _entries(target, dirs)
+    ]
+
+
 def harness_version(source: Path) -> str:
     """`git describe` of the harness checkout, e.g. v1.0.0-3-ga69eeee."""
     described = _git(source, "describe", "--tags", "--always", "--dirty")
@@ -495,6 +515,12 @@ def install(
     if previous not in (None, docs_dir):
         for rel in artifacts_left_behind(target, previous):
             print(f"warning: the docs directory changed, move or remove by hand: {rel}")
+        left = harnesses_left_behind(target, harnesses)
+        if left:
+            print(
+                f"warning: {', '.join(left)} files still use {previous}/; "
+                f"to update them: rerun with --only {','.join(left)}"
+            )
     template = _installed_path(LOG_TEMPLATE, docs_dir)
     if _git(target, "check-ignore", "-q", template).returncode == 0:
         print(

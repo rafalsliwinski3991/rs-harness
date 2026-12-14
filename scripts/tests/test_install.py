@@ -13,6 +13,7 @@ ALL_HARNESSES = list(install.HARNESSES)
 ARTIFACT_PATHS = (
     "`docs/plans/x.md` <repo_root>/docs/brainstorming/ docs/harness_logs/*/a.md\n"
     "Follow `docs/harness_logs/TEMPLATE.md`; leave out `docs/`.\n"
+    "Not generated: docs/guide/x.md mydocs/plans/x.md docs/plans_old/x.md\n"
 )
 
 
@@ -541,6 +542,7 @@ def test_a_docs_dir_moves_generated_paths_and_the_template_but_not_other_docs(
         "`tmp/docs/plans/x.md` <repo_root>/tmp/docs/brainstorming/ "
         "tmp/docs/harness_logs/*/a.md\n"
         "Follow `tmp/docs/harness_logs/TEMPLATE.md`; leave out `docs/`.\n"
+        "Not generated: docs/guide/x.md mydocs/plans/x.md docs/plans_old/x.md\n"
     )
     assert (target / "tmp/docs/harness_logs/TEMPLATE.md").read_text() == "template\n"
     assert not (target / "docs").exists()
@@ -607,6 +609,7 @@ def test_changing_the_docs_dir_ignores_the_new_one_and_lists_old_documents(
     install.install(source, target, ALL_HARNESSES, force=False)
     _commit_all(target)
     _write(target, "docs/plans/old.md", "old plan\n")
+    (target / "docs/brainstorming").mkdir()
 
     # Act
     install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
@@ -618,6 +621,24 @@ def test_changing_the_docs_dir_ignores_the_new_one_and_lists_old_documents(
     assert "move or remove by hand: docs/brainstorming" not in out
     assert (target / "docs/plans/old.md").exists()
     assert "tmp/docs/plans/" in (target / ".gitignore").read_text().splitlines()
+
+
+def test_changing_the_docs_dir_names_installed_harnesses_left_on_the_old_one(
+    source: Path, target: Path, capsys
+):
+    """A partial reinstall leaves the other harnesses writing to the old directory."""
+    # Arrange
+    install.install(source, target, ["claude", "copilot"], force=False)
+    _commit_all(target)
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ["claude"], force=False, docs_dir="tmp/docs")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert "warning: copilot files still use docs/" in out
+    assert "rerun with --only copilot\n" in out
 
 
 def test_the_default_docs_dir_can_be_restored(source: Path, target: Path):
@@ -649,19 +670,61 @@ def test_a_docs_dir_is_normalized():
     assert parsed == "tmp/docs"
 
 
-@pytest.mark.parametrize("value", ["/tmp/docs", "../docs", "a/../../b", ".", "", "a b"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "/tmp/docs",
+        "../docs",
+        "a/../../b",
+        ".",
+        "",
+        "a b",
+        "-docs",
+        ".git",
+        "sub/.GIT/docs",
+    ],
+    ids=[
+        "absolute",
+        "parent escape",
+        "nested parent escape",
+        "project root",
+        "empty",
+        "whitespace",
+        "leading dash",
+        "git directory",
+        "nested git directory in capitals",
+    ],
+)
 def test_a_docs_dir_outside_the_project_or_unsafe_to_write_is_rejected(
     value: str, capsys
 ):
     """The path lands in shell commands and .gitignore, and must stay in the project."""
     # Arrange
-    argv = ["somewhere", "--docs-dir", value]
+    argv = ["somewhere", f"--docs-dir={value}"]
 
     # Act + Assert
     with pytest.raises(SystemExit) as exit_info:
         install.main(argv)
     assert exit_info.value.code == 2
     assert "relative to the project root" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "docs_dir",
+    [install.VERSION_FILE, "scripts/log_metrics.py"],
+    ids=["version file", "shipped script"],
+)
+def test_a_docs_dir_named_like_an_installed_file_is_refused_before_any_write(
+    source: Path, target: Path, docs_dir: str
+):
+    """One path cannot be both a file and a folder, so the install would stop halfway."""
+    # Arrange
+    before = sorted(target.iterdir())
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="choose another --docs-dir"):
+        install.install(source, target, ALL_HARNESSES, force=True, docs_dir=docs_dir)
+    assert sorted(target.iterdir()) == before
 
 
 def test_an_invalid_recorded_docs_dir_is_refused_before_any_write(
@@ -679,7 +742,9 @@ def test_an_invalid_recorded_docs_dir_is_refused_before_any_write(
 
 
 @pytest.mark.parametrize(
-    ("ignored", "warned"), [("tmp/\n", True), ("node_modules/\n", False)]
+    ("ignored", "warned"),
+    [("tmp/\n", True), ("node_modules/\n", False)],
+    ids=["parent directory ignored", "unrelated directory ignored"],
 )
 def test_a_template_git_cannot_see_is_reported(
     source: Path, target: Path, capsys, ignored: str, warned: bool
