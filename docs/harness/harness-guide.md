@@ -21,6 +21,7 @@ ports are in `.opencode/command/`; Copilot VS Code prompts are in
 | `rs-gh-stack-merge` | Merge an explicitly approved PR stack |
 | `rs-explain-plan`, `rs-guidebook` | Produce local explanatory pages |
 | `rs-improve-codebase` | Find architecture or structure improvements |
+| `rs-e2e` | Write, regenerate, or run a Playwright end-to-end test from an approved spec |
 
 These workflows perform network operations, may spend model credits, and may
 create commits or PRs. Read each workflow's prerequisites and approval gates
