@@ -5,6 +5,15 @@ Run from anywhere, with this repository's copy of the script:
     python3 scripts/install.py <target> [--only claude,opencode,copilot,antigravity]
         [--docs-dir tmp/docs] [--force]
 
+In a terminal, the script asks for what `--only` and `--docs-dir` leave open:
+which coding agents to install for, and the directory for generated docs. Enter
+keeps what the target already has. Outside a terminal it never asks, and installs
+for all agents unless `--only` says otherwise.
+
+Each agent gets its own files and needs no other agent's folder. Where this
+repository links a skill to `.claude/skills/`, the install writes a real copy,
+and replaces the links that earlier versions installed.
+
 The target must be a git work tree with no uncommitted changes, because git is
 the only way back: harness files that differ are overwritten without a backup.
 Every planned write is checked before the first one, and the install stops,
@@ -43,11 +52,12 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESSES = {
-    "claude": [".claude/commands", ".claude/agents"],
+    "claude": [".claude/commands", ".claude/agents", ".claude/skills"],
     "opencode": [
         ".opencode/command",
         ".opencode/agent",
@@ -57,7 +67,16 @@ HARNESSES = {
     "copilot": [".github/prompts", ".github/agents", ".github/skills"],
     "antigravity": [".agents/skills"],
 }
-SHARED_DIRS = [".claude/skills"]
+HARNESS_LABELS = {
+    "claude": "Claude Code",
+    "opencode": "OpenCode",
+    "copilot": "GitHub Copilot",
+    "antigravity": "Antigravity",
+}
+ALL_CHOICE = "all"
+CLAUDE_SKILLS = ".claude/skills"
+# Earlier versions installed the skills here as links into CLAUDE_SKILLS.
+LINKED_SKILL_DIRS = [".opencode/skills", ".agents/skills"]
 LOG_TEMPLATE = "docs/harness_logs/TEMPLATE.md"
 SHARED_FILES = [
     "scripts/log_metrics.py",
@@ -256,19 +275,32 @@ def _git_tracked_in_source(source: Path) -> set[str] | None:
     return {name for name in listed.stdout.split("\0") if name}
 
 
-def harness_files(source: Path, harnesses: list[str]) -> list[str]:
-    """Paths, relative to source, that an install of these harnesses writes.
+def harness_files(source: Path, harnesses: list[str]) -> dict[str, Path]:
+    """Each path an install of these harnesses writes, mapped to its source file.
 
-    From a git checkout, untracked and ignored files under the harness paths
-    are left out: they are not part of the release the version file names.
+    A linked skill folder is listed file by file, so every harness gets its own
+    copy. From a git checkout, untracked and ignored files under the harness
+    paths are left out: they are not part of the release the version file names.
     """
-    dirs = SHARED_DIRS + [d for h in harnesses for d in HARNESSES[h]]
-    files = _entries(source, dirs)
-    files += [f for f in SHARED_FILES if (source / f).is_file()]
+    source = source.resolve()
+    entries = _entries(source, [d for h in harnesses for d in HARNESSES[h]])
+    entries += [f for f in SHARED_FILES if (source / f).is_file()]
     tracked = _git_tracked_in_source(source)
-    if tracked is not None:
-        files = [f for f in files if f in tracked]
-    return sorted(set(files))
+    files = {}
+    for rel in entries:
+        if tracked is not None and rel not in tracked:
+            continue
+        path = source / rel
+        if not path.is_dir():
+            files[rel] = path
+            continue
+        folder = path.resolve()
+        for src in folder.rglob("*"):
+            if src.is_file() and (
+                tracked is None or src.relative_to(source).as_posix() in tracked
+            ):
+                files[f"{rel}/{src.relative_to(folder).as_posix()}"] = src
+    return dict(sorted(files.items()))
 
 
 def _rendered(src: Path, docs_dir: str) -> bytes:
@@ -277,13 +309,29 @@ def _rendered(src: Path, docs_dir: str) -> bytes:
 
 
 def _same(src: Path, dest: Path, docs_dir: str) -> bool:
-    if src.is_symlink() or dest.is_symlink():
-        return (
-            src.is_symlink()
-            and dest.is_symlink()
-            and os.readlink(src) == os.readlink(dest)
-        )
-    return dest.is_file() and dest.read_bytes() == _rendered(src, docs_dir)
+    return (
+        not dest.is_symlink()
+        and dest.is_file()
+        and dest.read_bytes() == _rendered(src, docs_dir)
+    )
+
+
+def linked_skills(target: Path) -> list[str]:
+    """Skill links, as earlier versions installed them, still in the target."""
+    return [
+        rel
+        for rel in _entries(target, LINKED_SKILL_DIRS)
+        if (target / rel).is_symlink()
+        and os.readlink(target / rel) == f"../../{CLAUDE_SKILLS}/{Path(rel).name}"
+    ]
+
+
+def _replaced_links(target: Path, paths: Iterable[str]) -> set[str]:
+    """The skill links that give way to a folder holding some of these paths."""
+    parents = {
+        parent.as_posix() for rel in paths for parent in PurePosixPath(rel).parents
+    }
+    return parents & set(linked_skills(target))
 
 
 def _tracked(target: Path) -> set[str]:
@@ -295,10 +343,12 @@ def _tracked(target: Path) -> set[str]:
     return {name for name in listed.stdout.split("\0") if name}
 
 
-def _blocking(target: Path, rel: str) -> str | None:
+def _blocking(target: Path, rel: str, replaced: set[str]) -> str | None:
     """The path that stops a file from being written at rel, if any."""
     dest = target / rel
     for parent in reversed(dest.relative_to(target).parents[:-1]):
+        if parent.as_posix() in replaced:
+            return None
         here = target / parent
         if here.is_symlink() or (here.exists() and not here.is_dir()):
             return parent.as_posix()
@@ -310,6 +360,7 @@ def _blocking(target: Path, rel: str) -> str | None:
 def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[str]:
     """Problems with the planned writes; each maps a path to whether it differs."""
     conflicts = []
+    replaced = _replaced_links(target, planned)
     for rel in sorted(planned):
         for parent in PurePosixPath(rel).parents:
             if parent.as_posix() in planned:
@@ -317,7 +368,7 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
                     f"{rel}: would go inside {parent}, which the installer writes as "
                     "a file; choose another --docs-dir"
                 )
-        blocker = _blocking(target, rel)
+        blocker = _blocking(target, rel, replaced)
         if blocker is not None:
             what = "a directory" if blocker == rel else f"in the way of {rel}"
             conflicts.append(f"{blocker}: {what}; move or remove it by hand")
@@ -330,6 +381,9 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
         return conflicts
     tracked = _tracked(target)
     for rel, differs in sorted(planned.items()):
+        # Behind a replaced link is the file in CLAUDE_SKILLS, which stays.
+        if replaced & {parent.as_posix() for parent in PurePosixPath(rel).parents}:
+            continue
         if differs and os.path.lexists(target / rel) and rel not in tracked:
             conflicts.append(
                 f"{rel}: not tracked by git, so overwriting it could not be undone"
@@ -338,16 +392,13 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
 
 
 def planned_writes(
-    source: Path, target: Path, files: list[str], version: str, docs_dir: str
+    target: Path, files: dict[str, Path], version: str, docs_dir: str
 ) -> dict[str, bool]:
     """Every path the install writes, mapped to whether it differs from the target."""
     planned = {}
-    for rel in files:
+    for rel, src in files.items():
         dest_rel = _installed_path(rel, docs_dir)
-        dest = target / dest_rel
-        planned[dest_rel] = not (
-            _is_file_or_link(dest) and _same(source / rel, dest, docs_dir)
-        )
+        planned[dest_rel] = not _same(src, target / dest_rel, docs_dir)
     version_path = target / VERSION_FILE
     planned[VERSION_FILE] = not (
         not version_path.is_symlink()
@@ -379,41 +430,43 @@ def _gitignore_needs_block(target: Path, docs_dir: str) -> bool:
     return _gitignore_block(docs_dir)[0] not in text.splitlines()
 
 
-def _is_file_or_link(path: Path) -> bool:
-    """True for a file or any symlink, including a link to a directory."""
-    return path.is_symlink() or path.is_file()
-
-
 def _remove(path: Path) -> None:
     if path.is_symlink() or path.is_file():
         path.unlink()
 
 
-def copy_files(
-    source: Path, target: Path, files: list[str], docs_dir: str
-) -> list[str]:
+def copy_files(target: Path, files: dict[str, Path], docs_dir: str) -> list[str]:
     """Write every file that is missing or differs; return the paths written."""
+    for link in _replaced_links(target, files):
+        (target / link).unlink()
     written = []
-    for rel in files:
+    for rel, src in files.items():
         dest_rel = _installed_path(rel, docs_dir)
-        src, dest = source / rel, target / dest_rel
-        if _is_file_or_link(dest) and _same(src, dest, docs_dir):
+        dest = target / dest_rel
+        if _same(src, dest, docs_dir):
             continue
         _remove(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_symlink():
-            dest.symlink_to(os.readlink(src))
-        else:
-            dest.write_bytes(_rendered(src, docs_dir))
-            shutil.copymode(src, dest)
+        dest.write_bytes(_rendered(src, docs_dir))
+        shutil.copymode(src, dest)
         written.append(dest_rel)
     return written
 
 
-def stale_files(target: Path, harnesses: list[str], shipped: list[str]) -> list[str]:
+def stale_files(
+    target: Path, harnesses: list[str], shipped: Iterable[str]
+) -> list[str]:
     """rs- harness files in the target that this version does not ship."""
-    dirs = SHARED_DIRS + [d for h in harnesses for d in HARNESSES[h]]
+    dirs = [d for h in harnesses for d in HARNESSES[h]]
     return sorted(set(_entries(target, dirs)) - set(shipped))
+
+
+def unused_claude_skills(target: Path) -> list[str]:
+    """Skill folders an earlier version installed for agents other than Claude."""
+    if "claude" in installed_harnesses(target) or linked_skills(target):
+        return []
+    found = _entries(target, [CLAUDE_SKILLS])
+    return sorted({"/".join(PurePosixPath(rel).parts[:3]) for rel in found})
 
 
 def legacy_files(target: Path) -> list[str]:
@@ -431,13 +484,21 @@ def artifacts_left_behind(target: Path, docs_dir: str) -> list[str]:
     ]
 
 
-def harnesses_left_behind(target: Path, harnesses: list[str]) -> list[str]:
-    """Harnesses the target has installed that are not among these."""
+def installed_harnesses(target: Path) -> list[str]:
+    """Harnesses the target already has files of.
+
+    CLAUDE_SKILLS does not count: earlier versions wrote it for every harness.
+    """
     return [
         name
         for name, dirs in HARNESSES.items()
-        if name not in harnesses and _entries(target, dirs)
+        if _entries(target, [d for d in dirs if d != CLAUDE_SKILLS])
     ]
+
+
+def harnesses_left_behind(target: Path, harnesses: list[str]) -> list[str]:
+    """Harnesses the target has installed that are not among these."""
+    return [name for name in installed_harnesses(target) if name not in harnesses]
 
 
 def harness_version(source: Path) -> str:
@@ -502,11 +563,11 @@ def install(
     files = harness_files(source, harnesses)
     version = harness_version(source)
     conflicts = find_conflicts(
-        target, planned_writes(source, target, files, version, docs_dir), force
+        target, planned_writes(target, files, version, docs_dir), force
     )
     if conflicts:
         raise InstallRefused("nothing was written:\n  " + "\n  ".join(conflicts))
-    written = copy_files(source, target, files, docs_dir)
+    written = copy_files(target, files, docs_dir)
     (target / VERSION_FILE).write_text(
         _version_text(version, docs_dir), encoding="utf-8"
     )
@@ -547,6 +608,8 @@ def install(
         )
     for rel in stale_files(target, harnesses, files):
         print(f"warning: no longer shipped, remove by hand: {rel}")
+    for rel in unused_claude_skills(target):
+        print(f"warning: only Claude Code uses this now, remove by hand: {rel}")
     for rel in legacy_files(target):
         print(f"warning: name from before the rs- prefix, remove by hand: {rel}")
     return 0
@@ -569,20 +632,79 @@ def _docs_dir_option(value: str) -> str:
         raise argparse.ArgumentTypeError(str(exc)) from None
 
 
+def _is_interactive() -> bool:
+    """Whether a person can see a question and answer it."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def parse_harness_choice(value: str) -> list[str]:
+    """The harnesses named by an answer: menu numbers, names, or "all"."""
+    names = list(HARNESSES)
+    by_answer = {str(number): name for number, name in enumerate(names, start=1)}
+    by_answer |= {name: name for name in names}
+    answers = value.replace(",", " ").lower().split()
+    if answers == [ALL_CHOICE]:
+        return names
+    unknown = [answer for answer in answers if answer not in by_answer]
+    if unknown or not answers:
+        raise ValueError(
+            f"choose from 1-{len(names)}, {', '.join(names)} or {ALL_CHOICE}; "
+            f"got {value!r}"
+        )
+    chosen = {by_answer[answer] for answer in answers}
+    return [name for name in names if name in chosen]
+
+
+def ask_harnesses(target: Path) -> list[str]:
+    """Ask which coding agents to install for, until the answer is valid."""
+    default = installed_harnesses(target) or list(HARNESSES)
+    shown = ALL_CHOICE if default == list(HARNESSES) else ",".join(default)
+    print("Which coding agents should the harness be installed for?")
+    for number, name in enumerate(HARNESSES, start=1):
+        print(f"  {number}) {HARNESS_LABELS[name]} ({name})")
+    while True:
+        answer = input(f'Numbers or names, e.g. "1,3", or "{ALL_CHOICE}" [{shown}]: ')
+        if not answer.strip():
+            return default
+        try:
+            return parse_harness_choice(answer)
+        except ValueError as exc:
+            print(f"  {exc}")
+
+
+def ask_docs_dir(target: Path) -> str:
+    """Ask where generated docs go, until the answer is a valid directory."""
+    try:
+        default = recorded_docs_dir(target) or DEFAULT_DOCS_DIR
+    except InstallRefused:
+        print(f"The docs directory recorded in {VERSION_FILE} is invalid; choose one.")
+        default = DEFAULT_DOCS_DIR
+    print("Where should generated brainstorms, plans and run logs go?")
+    while True:
+        answer = input(f"Directory, relative to the project root [{default}]: ").strip()
+        if not answer:
+            return default
+        try:
+            return parse_docs_dir(answer)
+        except ValueError as exc:
+            print(f"  {exc}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("target", type=Path, help="the project to install into")
     parser.add_argument(
         "--only",
         type=_harness_list,
-        default=list(HARNESSES),
-        help="comma-separated harnesses (default: all four)",
+        help="comma-separated harnesses: "
+        f"{', '.join(HARNESSES)} (default: ask in a terminal, otherwise all four)",
     )
     parser.add_argument(
         "--docs-dir",
         type=_docs_dir_option,
         help="directory, relative to the target, for generated brainstorms, plans "
-        "and run logs (default: the one of the last install, or docs)",
+        "and run logs (default: ask in a terminal, otherwise the one of the last "
+        "install, or docs)",
     )
     parser.add_argument(
         "--force",
@@ -595,8 +717,20 @@ def main(argv: list[str] | None = None) -> int:
     if target == ROOT:
         print("error: the target is the harness repository itself", file=sys.stderr)
         return 2
+    harnesses, docs_dir = args.only, args.docs_dir
     try:
-        return install(ROOT, target, args.only, args.force, args.docs_dir)
+        if _is_interactive() and (harnesses is None or docs_dir is None):
+            # Refuse before asking, so the answers are not thrown away.
+            check_target(target, args.force)
+            try:
+                if harnesses is None:
+                    harnesses = ask_harnesses(target)
+                if docs_dir is None:
+                    docs_dir = ask_docs_dir(target)
+            except (EOFError, KeyboardInterrupt):
+                print("\ncancelled: nothing was written", file=sys.stderr)
+                return 130
+        return install(ROOT, target, harnesses or list(HARNESSES), args.force, docs_dir)
     except InstallRefused as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

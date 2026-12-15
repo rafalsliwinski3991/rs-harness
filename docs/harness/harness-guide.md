@@ -45,7 +45,8 @@ In Claude Code, use `rs-improve-plan` and `rs-explain-plan` for the same jobs.
 `.claude/skills/` is canonical. `make sync-copilot` regenerates
 `.github/skills/` and the Copilot CLI command entries. `make link-skills`
 creates relative links in OpenCode and Antigravity without replacing their
-client-specific skill directories. `make inventory` checks that command ports
+client-specific skill directories. The links exist only in this repository: the
+installer writes each agent its own copy. `make inventory` checks that command ports
 and shared skills exist, not whether their bodies have equivalent meaning.
 It also runs `scripts/harness_integrity/plan_contract.py`, which fails when
 a port of `rs-plan-from-brainstorm`, `rs-improve-plan`, or `rs-implement-plan`
@@ -54,7 +55,8 @@ drops a phrase the plan format depends on (`Repo state planned against:`,
 
 ## Installing and releasing
 
-`scripts/install.py <target>` installs or updates the harness in a project;
+`scripts/install.py <target>` installs or updates the harness in a project,
+asking in a terminal for the coding agents and the docs directory;
 the README describes what it writes, refuses and warns about. Releases are git
 tags `vX.Y.Z`: the installer records `git describe --tags` of this checkout,
 so an install between tags reads like `v1.0.0-3-ga69eeee`. Pre-prefix names the
