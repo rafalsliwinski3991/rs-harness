@@ -239,6 +239,34 @@ def test_a_skill_link_the_installer_did_not_write_is_refused(
     assert (target / "my-skill/SKILL.md").read_text() == "project skill\n"
 
 
+def test_a_skill_link_git_does_not_track_is_refused_and_kept(
+    source: Path, target: Path
+):
+    """git could not bring the link back, as with any other ignored file."""
+    # Arrange
+    _write(target, ".gitignore", ".opencode/\n")
+    _install_linked_skill(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="a link not tracked by git"):
+        install.install(source, target, ["opencode"], force=False)
+    assert (target / ".opencode/skills/rs-skill").is_symlink()
+    assert not (target / install.VERSION_FILE).exists()
+
+
+def test_a_docs_dir_inside_an_earlier_skill_link_is_refused(source: Path, target: Path):
+    """The template would go through the link into Claude's skill folder."""
+    # Arrange
+    _install_linked_skill(target)
+    docs_dir = ".opencode/skills/rs-skill"
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match=f"{docs_dir}: in the way"):
+        install.install(source, target, ["claude"], force=False, docs_dir=docs_dir)
+    assert (target / docs_dir).is_symlink()
+    assert not (target / ".claude/skills/rs-skill/harness_logs").exists()
+
+
 @pytest.mark.parametrize(
     ("harnesses", "listed"),
     [(["opencode"], True), (["copilot"], False), (["claude"], False)],
@@ -607,6 +635,21 @@ def test_an_untracked_file_in_the_harness_checkout_is_not_shipped(
     # Assert
     assert (target / ".claude/skills/rs-skill/SKILL.md").exists()
     assert not (target / ".claude/skills/rs-skill/scratch.md").exists()
+
+
+def test_a_broken_link_in_the_harness_checkout_is_refused_before_any_write(
+    source: Path, target: Path
+):
+    """Failing on it halfway through the copy would leave half an install."""
+    # Arrange
+    link = source / ".opencode/skills/rs-gone"
+    link.symlink_to("../../.claude/skills/rs-gone")
+    _commit_all(source)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="rs-gone in the harness checkout"):
+        install.install(source, target, ["opencode"], force=False)
+    assert not (target / ".opencode").exists()
 
 
 def test_a_harness_copy_outside_git_ships_every_file(source: Path, target: Path):

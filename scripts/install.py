@@ -291,6 +291,10 @@ def harness_files(source: Path, harnesses: list[str]) -> dict[str, Path]:
         if tracked is not None and rel not in tracked:
             continue
         path = source / rel
+        if not path.exists():
+            raise InstallRefused(
+                f"nothing was written: {rel} in the harness checkout is a broken link"
+            )
         if not path.is_dir():
             files[rel] = path
             continue
@@ -357,10 +361,14 @@ def _blocking(target: Path, rel: str, replaced: set[str]) -> str | None:
     return None
 
 
-def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[str]:
-    """Problems with the planned writes; each maps a path to whether it differs."""
+def find_conflicts(
+    target: Path, planned: dict[str, bool], replaced: set[str], force: bool
+) -> list[str]:
+    """Problems with the planned writes and with the skill links they replace.
+
+    Each planned path maps to whether it differs from the target.
+    """
     conflicts = []
-    replaced = _replaced_links(target, planned)
     for rel in sorted(planned):
         for parent in PurePosixPath(rel).parents:
             if parent.as_posix() in planned:
@@ -380,6 +388,10 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
     if force or conflicts:
         return conflicts
     tracked = _tracked(target)
+    for link in sorted(replaced - tracked):
+        conflicts.append(
+            f"{link}: a link not tracked by git, so replacing it could not be undone"
+        )
     for rel, differs in sorted(planned.items()):
         # Behind a replaced link is the file in CLAUDE_SKILLS, which stays.
         if replaced & {parent.as_posix() for parent in PurePosixPath(rel).parents}:
@@ -435,9 +447,11 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
-def copy_files(target: Path, files: dict[str, Path], docs_dir: str) -> list[str]:
+def copy_files(
+    target: Path, files: dict[str, Path], replaced: set[str], docs_dir: str
+) -> list[str]:
     """Write every file that is missing or differs; return the paths written."""
-    for link in _replaced_links(target, files):
+    for link in replaced:
         (target / link).unlink()
     written = []
     for rel, src in files.items():
@@ -562,12 +576,14 @@ def install(
     docs_dir = docs_dir or previous or DEFAULT_DOCS_DIR
     files = harness_files(source, harnesses)
     version = harness_version(source)
+    # From the harness files alone: the moved template must not replace a skill link.
+    replaced = _replaced_links(target, files)
     conflicts = find_conflicts(
-        target, planned_writes(target, files, version, docs_dir), force
+        target, planned_writes(target, files, version, docs_dir), replaced, force
     )
     if conflicts:
         raise InstallRefused("nothing was written:\n  " + "\n  ".join(conflicts))
-    written = copy_files(target, files, docs_dir)
+    written = copy_files(target, files, replaced, docs_dir)
     (target / VERSION_FILE).write_text(
         _version_text(version, docs_dir), encoding="utf-8"
     )
