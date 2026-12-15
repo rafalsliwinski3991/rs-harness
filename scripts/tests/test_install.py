@@ -10,6 +10,11 @@ REAL_CHECK_CONVENTIONS = Path(install.__file__).parent / "check_conventions.py"
 HARNESS_TAG = "v1.2.0"
 PROJECT_INSTRUCTIONS = "# My project\nRun `npm test`.\n"
 ALL_HARNESSES = list(install.HARNESSES)
+ARTIFACT_PATHS = (
+    "`docs/plans/x.md` <repo_root>/docs/brainstorming/ docs/harness_logs/*/a.md\n"
+    "Follow `docs/harness_logs/TEMPLATE.md`; leave out `docs/`.\n"
+    "Not generated: docs/guide/x.md mydocs/plans/x.md docs/plans_old/x.md\n"
+)
 
 
 def _git(cwd: Path, *args: str) -> None:
@@ -520,3 +525,280 @@ def test_a_failing_baseline_run_is_reported_with_its_stderr(source: Path, target
     # Act + Assert
     with pytest.raises(install.InstallRefused, match="already written.*boom"):
         install.install(source, target, ALL_HARNESSES, force=False)
+
+
+def test_a_docs_dir_moves_generated_paths_and_the_template_but_not_other_docs(
+    source: Path, target: Path
+):
+    """Everything the harness keeps in `docs/` moves; the rest of `docs/` is the project's."""
+    # Arrange
+    _write(source, ".claude/commands/rs-cmd.md", ARTIFACT_PATHS)
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+
+    # Assert
+    assert (target / ".claude/commands/rs-cmd.md").read_text() == (
+        "`tmp/docs/plans/x.md` <repo_root>/tmp/docs/brainstorming/ "
+        "tmp/docs/harness_logs/*/a.md\n"
+        "Follow `tmp/docs/harness_logs/TEMPLATE.md`; leave out `docs/`.\n"
+        "Not generated: docs/guide/x.md mydocs/plans/x.md docs/plans_old/x.md\n"
+    )
+    assert (target / "tmp/docs/harness_logs/TEMPLATE.md").read_text() == "template\n"
+    assert not (target / "docs").exists()
+
+
+def test_the_default_install_copies_generated_paths_unchanged(
+    source: Path, target: Path
+):
+    """Projects that never ask for a docs directory keep `docs/`."""
+    # Arrange
+    _write(source, ".claude/commands/rs-cmd.md", ARTIFACT_PATHS)
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    assert (target / ".claude/commands/rs-cmd.md").read_text() == ARTIFACT_PATHS
+
+
+def test_an_update_without_the_option_keeps_the_docs_dir(
+    source: Path, target: Path, capsys
+):
+    """Forgetting the option on an update must not send plans back to `docs/`."""
+    # Arrange
+    _write(source, ".claude/commands/rs-cmd.md", ARTIFACT_PATHS)
+    _commit_all(source)
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+    _commit_all(target)
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    assert ": 0 of " in capsys.readouterr().out
+    assert "`tmp/docs/plans/" in (target / ".claude/commands/rs-cmd.md").read_text()
+    assert (target / install.VERSION_FILE).read_text().endswith("docs-dir: tmp/docs\n")
+
+
+def test_a_docs_dir_is_ignored_once_and_the_projects_own_docs_are_not(
+    source: Path, target: Path
+):
+    """A project may move the files because `docs/plans/` is its own, tracked folder."""
+    # Arrange
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+    _commit_all(target)
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    lines = (target / ".gitignore").read_text().splitlines()
+    assert lines.count("tmp/docs/plans/") == 1
+    assert {"tmp/docs/brainstorming/", "tmp/docs/harness_logs/*"} < set(lines)
+    assert "!tmp/docs/harness_logs/TEMPLATE.md" in lines
+    assert not [line for line in lines if line.lstrip("!").startswith("docs/")]
+
+
+def test_changing_the_docs_dir_ignores_the_new_one_and_lists_old_documents(
+    source: Path, target: Path, capsys
+):
+    """Old plans stay where they are, so the user must hear that they were left."""
+    # Arrange
+    install.install(source, target, ALL_HARNESSES, force=False)
+    _commit_all(target)
+    _write(target, "docs/plans/old.md", "old plan\n")
+    (target / "docs/brainstorming").mkdir()
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert "move or remove by hand: docs/plans" in out
+    assert "move or remove by hand: docs/harness_logs" in out
+    assert "move or remove by hand: docs/brainstorming" not in out
+    assert (target / "docs/plans/old.md").exists()
+    assert "tmp/docs/plans/" in (target / ".gitignore").read_text().splitlines()
+
+
+def test_changing_the_docs_dir_names_installed_harnesses_left_on_the_old_one(
+    source: Path, target: Path, capsys
+):
+    """A partial reinstall leaves the other harnesses writing to the old directory."""
+    # Arrange
+    install.install(source, target, ["claude", "copilot"], force=False)
+    _commit_all(target)
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ["claude"], force=False, docs_dir="tmp/docs")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert "warning: copilot files still use docs/" in out
+    assert "rerun with --only copilot\n" in out
+
+
+def test_the_default_docs_dir_can_be_restored(source: Path, target: Path):
+    """`--docs-dir docs` is the way back from a recorded directory."""
+    # Arrange
+    _write(source, ".claude/commands/rs-cmd.md", ARTIFACT_PATHS)
+    _commit_all(source)
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+    _commit_all(target)
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="docs")
+
+    # Assert
+    assert (target / ".claude/commands/rs-cmd.md").read_text() == ARTIFACT_PATHS
+    assert "docs-dir" not in (target / install.VERSION_FILE).read_text()
+    assert "docs/plans/" in (target / ".gitignore").read_text().splitlines()
+
+
+def test_a_docs_dir_is_normalized():
+    """Shell completion adds a trailing slash, which would double in every path."""
+    # Arrange
+    value = "./tmp/docs/"
+
+    # Act
+    parsed = install.parse_docs_dir(value)
+
+    # Assert
+    assert parsed == "tmp/docs"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "/tmp/docs",
+        "../docs",
+        "a/../../b",
+        ".",
+        "",
+        "a b",
+        "-docs",
+        ".git",
+        "sub/.GIT/docs",
+    ],
+    ids=[
+        "absolute",
+        "parent escape",
+        "nested parent escape",
+        "project root",
+        "empty",
+        "whitespace",
+        "leading dash",
+        "git directory",
+        "nested git directory in capitals",
+    ],
+)
+def test_a_docs_dir_outside_the_project_or_unsafe_to_write_is_rejected(
+    value: str, capsys
+):
+    """The path lands in shell commands and .gitignore, and must stay in the project."""
+    # Arrange
+    argv = ["somewhere", f"--docs-dir={value}"]
+
+    # Act + Assert
+    with pytest.raises(SystemExit) as exit_info:
+        install.main(argv)
+    assert exit_info.value.code == 2
+    assert "relative to the project root" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "docs_dir",
+    [install.VERSION_FILE, "scripts/log_metrics.py"],
+    ids=["version file", "shipped script"],
+)
+def test_a_docs_dir_named_like_an_installed_file_is_refused_before_any_write(
+    source: Path, target: Path, docs_dir: str
+):
+    """One path cannot be both a file and a folder, so the install would stop halfway."""
+    # Arrange
+    before = sorted(target.iterdir())
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="choose another --docs-dir"):
+        install.install(source, target, ALL_HARNESSES, force=True, docs_dir=docs_dir)
+    assert sorted(target.iterdir()) == before
+
+
+def test_an_invalid_recorded_docs_dir_is_refused_before_any_write(
+    source: Path, target: Path
+):
+    """The version file can be edited by hand, so its path gets the same check."""
+    # Arrange
+    _write(target, install.VERSION_FILE, "v1\ndocs-dir: ../outside\n")
+    _commit_all(target)
+
+    # Act + Assert
+    with pytest.raises(install.InstallRefused, match="nothing was written.*--docs-dir"):
+        install.install(source, target, ALL_HARNESSES, force=False)
+    assert not (target / ".claude").exists()
+
+
+def test_an_invalid_recorded_docs_dir_is_replaced_by_the_option(
+    source: Path, target: Path, capsys
+):
+    """The option must repair the file, or the only way out is to edit it by hand."""
+    # Arrange
+    install.install(source, target, ["claude", "copilot"], force=False)
+    _write(target, install.VERSION_FILE, "v1\ndocs-dir: ../outside\n")
+    _commit_all(target)
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ["claude"], force=False, docs_dir="tmp/docs")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert "warning: replaced an invalid docs-dir" in out
+    assert "rerun with --only copilot\n" in out
+    assert install.recorded_docs_dir(target) == "tmp/docs"
+
+
+@pytest.mark.parametrize(
+    ("ignored", "warned"),
+    [("tmp/\n", True), ("node_modules/\n", False)],
+    ids=["parent directory ignored", "unrelated directory ignored"],
+)
+def test_a_template_git_cannot_see_is_reported(
+    source: Path, target: Path, capsys, ignored: str, warned: bool
+):
+    """An ignored parent beats the block's `!` line, so a fresh clone would lack the file."""
+    # Arrange
+    _write(target, ".gitignore", ignored)
+    _commit_all(target)
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+
+    # Assert
+    hint = "git add -f tmp/docs/harness_logs/TEMPLATE.md"
+    assert (hint in capsys.readouterr().out) is warned
+
+
+def test_a_template_added_to_git_by_hand_is_updated_without_force(
+    source: Path, target: Path, capsys
+):
+    """Following the hint once must be enough for later updates."""
+    # Arrange
+    _write(target, ".gitignore", "tmp/\n")
+    _commit_all(target)
+    install.install(source, target, ALL_HARNESSES, force=False, docs_dir="tmp/docs")
+    _git(target, "add", "-f", "tmp/docs/harness_logs/TEMPLATE.md")
+    _commit_all(target)
+    _write(source, "docs/harness_logs/TEMPLATE.md", "new template\n")
+    capsys.readouterr()
+
+    # Act
+    install.install(source, target, ALL_HARNESSES, force=False)
+
+    # Assert
+    template = target / "tmp/docs/harness_logs/TEMPLATE.md"
+    assert template.read_text() == "new template\n"
+    assert "git add -f" not in capsys.readouterr().out

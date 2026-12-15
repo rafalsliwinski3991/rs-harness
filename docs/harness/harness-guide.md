@@ -63,7 +63,11 @@ installer warns about live in `LEGACY_PATHS` in the script.
 ## Artifacts
 
 Workflows write brainstorms to `docs/brainstorming/`, plans to `docs/plans/`,
-and run logs under `docs/harness_logs/`. Preserve `docs/harness_logs/TEMPLATE.md`
+and run logs under `docs/harness_logs/`. A project installed with
+`scripts/install.py <target> --docs-dir <dir>` gets them under `<dir>/` instead:
+the installer rewrites `docs/brainstorming/`, `docs/plans/` and
+`docs/harness_logs/` in the files it copies, so always spell these paths out in
+full in a workflow. The template moves with them. Preserve `docs/harness_logs/TEMPLATE.md`
 and ignore generated artifacts if the target project does not track them.
 `scripts/log_metrics.py` adds usage metrics when the client exposes them.
 

@@ -12,12 +12,27 @@ review, feedback, and pull-request workflows.
    ```sh
    python3 scripts/install.py ../my-project
    python3 scripts/install.py ../my-project --only claude,copilot
+   python3 scripts/install.py ../my-project --docs-dir tmp/docs
    ```
 
    `--only` takes any of `claude`, `opencode`, `copilot`, `antigravity`
    (default: all four). Shared skills in `.claude/skills/`,
-   `scripts/log_metrics.py`, `scripts/check_conventions.py` and
-   `docs/harness_logs/TEMPLATE.md` are always installed.
+   `scripts/log_metrics.py`, `scripts/check_conventions.py` and the run-log
+   template `docs/harness_logs/TEMPLATE.md` are always installed.
+
+   `--docs-dir` sets where the workflows save brainstorms, plans and run logs,
+   and where the run-log template goes (default: `docs`). It is a path inside
+   the target, such as `tmp/docs`. The
+   installer writes it into the installed files, ignores the three generated
+   folders there, and remembers it in `.rs-harness-version`, so later updates
+   keep it; `--docs-dir docs` goes back. When you change it, reinstall every
+   harness the project uses in the same run, and move existing documents
+   yourself: the installer only lists the harnesses and documents left on the
+   old directory. If the project already ignores the
+   directory (say, all of `tmp/`), git does not see the template there: run
+   `git add -f <dir>/harness_logs/TEMPLATE.md`, as the installer suggests.
+   Otherwise fresh clones lack it, and an update that changes it needs
+   `--force`.
 2. Review the result with `git diff` in the target. Harness files (every
    `rs-*` command, skill and agent) that differ are **overwritten without a
    backup**; git is the way back. So the installer checks every planned write

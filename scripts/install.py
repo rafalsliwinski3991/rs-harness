@@ -2,7 +2,8 @@
 
 Run from anywhere, with this repository's copy of the script:
 
-    python3 scripts/install.py <target> [--only claude,opencode,copilot,antigravity] [--force]
+    python3 scripts/install.py <target> [--only claude,opencode,copilot,antigravity]
+        [--docs-dir tmp/docs] [--force]
 
 The target must be a git work tree with no uncommitted changes, because git is
 the only way back: harness files that differ are overwritten without a backup.
@@ -26,16 +27,23 @@ block to the target's `.gitignore` once. These writes are checked with the
 others, before the first one. When the harness checkout is a git work tree,
 only files git tracks are shipped.
 
+`--docs-dir` moves the generated brainstorms, plans and run logs, and the run-log
+template, from `docs/` to another directory of the target. The paths are
+rewritten in the installed files, and a directory other than `docs` is recorded
+in `.rs-harness-version`, so an update without the option keeps it. When the
+project ignores that directory, git does not see the template; the install says
+so, since a fresh clone would lack it.
+
 Stdlib only.
 """
 
 import argparse
-import filecmp
 import os
+import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESSES = {
@@ -50,10 +58,11 @@ HARNESSES = {
     "antigravity": [".agents/skills"],
 }
 SHARED_DIRS = [".claude/skills"]
+LOG_TEMPLATE = "docs/harness_logs/TEMPLATE.md"
 SHARED_FILES = [
     "scripts/log_metrics.py",
     "scripts/check_conventions.py",
-    "docs/harness_logs/TEMPLATE.md",
+    LOG_TEMPLATE,
 ]
 PREFIX = "rs-"
 VERSION_FILE = ".rs-harness-version"
@@ -62,14 +71,14 @@ GITIGNORE = ".gitignore"
 # Written in place rather than replaced, so a symlink here would redirect the write.
 METADATA_FILES = [VERSION_FILE, BASELINE, GITIGNORE]
 GITIGNORE_MARKER = "# rs-harness"
-GITIGNORE_BLOCK = [
-    GITIGNORE_MARKER,
-    "docs/brainstorming/",
-    "docs/plans/",
-    "docs/harness_logs/*",
-    "!docs/harness_logs/TEMPLATE.md",
-    ".claude/settings.local.json",
-]
+DEFAULT_DOCS_DIR = "docs"
+DOCS_DIR_KEY = "docs-dir: "
+ARTIFACT_DIRS = ["brainstorming", "plans", "harness_logs"]
+# The paths in the harness files that move with the docs directory.
+_ARTIFACT_PATH_RE = re.compile(rf"\bdocs/(?=(?:{'|'.join(ARTIFACT_DIRS)})\b)".encode())
+# Kept to characters that need no quoting in a shell, Markdown or .gitignore, and
+# no leading "-", which a command would read as an option.
+_DOCS_DIR_RE = re.compile(r"(?!-)[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*")
 _OLD_SKILLS = [
     "codebase-design",
     "pr-description",
@@ -123,6 +132,64 @@ LEGACY_PATHS = sorted(
 
 class InstallRefused(Exception):
     """The target is not in a state the installer may write to."""
+
+
+def parse_docs_dir(value: str) -> str:
+    """The normalized directory, relative to the target, for generated docs."""
+    path = PurePosixPath(value).as_posix()
+    # Lowercased because git also protects .GIT, the same folder on some systems.
+    if not _DOCS_DIR_RE.fullmatch(path) or {".", "..", ".git"} & set(
+        path.lower().split("/")
+    ):
+        raise ValueError(
+            "the docs directory must be relative to the project root, inside it and "
+            "outside .git, using only letters, digits, '.', '_', '-' and '/', and "
+            f"not starting with '-'; got {value!r}"
+        )
+    return path
+
+
+def recorded_docs_dir(target: Path) -> str | None:
+    """The docs directory of the installed harness; None on a first install."""
+    path = target / VERSION_FILE
+    if path.is_symlink() or not path.is_file():
+        return None
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
+        if line.startswith(DOCS_DIR_KEY):
+            try:
+                return parse_docs_dir(line.removeprefix(DOCS_DIR_KEY).strip())
+            except ValueError as exc:
+                raise InstallRefused(
+                    f"nothing was written: {VERSION_FILE}: {exc}; "
+                    "to replace it, pass --docs-dir"
+                ) from None
+    return DEFAULT_DOCS_DIR
+
+
+def _version_text(version: str, docs_dir: str) -> str:
+    if docs_dir == DEFAULT_DOCS_DIR:
+        return f"{version}\n"
+    return f"{version}\n{DOCS_DIR_KEY}{docs_dir}\n"
+
+
+def _installed_path(rel: str, docs_dir: str) -> str:
+    """Where a harness file goes in the target: only the template moves."""
+    if rel == LOG_TEMPLATE:
+        return docs_dir + rel.removeprefix(DEFAULT_DOCS_DIR)
+    return rel
+
+
+def _gitignore_block(docs_dir: str) -> list[str]:
+    """The ignore lines for this docs directory, under a marker of their own."""
+    is_default = docs_dir == DEFAULT_DOCS_DIR
+    return [
+        GITIGNORE_MARKER if is_default else f"{GITIGNORE_MARKER} ({docs_dir})",
+        f"{docs_dir}/brainstorming/",
+        f"{docs_dir}/plans/",
+        f"{docs_dir}/harness_logs/*",
+        f"!{_installed_path(LOG_TEMPLATE, docs_dir)}",
+        ".claude/settings.local.json",
+    ]
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
@@ -204,14 +271,19 @@ def harness_files(source: Path, harnesses: list[str]) -> list[str]:
     return sorted(set(files))
 
 
-def _same(src: Path, dest: Path) -> bool:
+def _rendered(src: Path, docs_dir: str) -> bytes:
+    """The file as installed, its generated-artifact paths under docs_dir."""
+    return _ARTIFACT_PATH_RE.sub(f"{docs_dir}/".encode(), src.read_bytes())
+
+
+def _same(src: Path, dest: Path, docs_dir: str) -> bool:
     if src.is_symlink() or dest.is_symlink():
         return (
             src.is_symlink()
             and dest.is_symlink()
             and os.readlink(src) == os.readlink(dest)
         )
-    return dest.is_file() and filecmp.cmp(src, dest, shallow=False)
+    return dest.is_file() and dest.read_bytes() == _rendered(src, docs_dir)
 
 
 def _tracked(target: Path) -> set[str]:
@@ -239,6 +311,12 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
     """Problems with the planned writes; each maps a path to whether it differs."""
     conflicts = []
     for rel in sorted(planned):
+        for parent in PurePosixPath(rel).parents:
+            if parent.as_posix() in planned:
+                conflicts.append(
+                    f"{rel}: would go inside {parent}, which the installer writes as "
+                    "a file; choose another --docs-dir"
+                )
         blocker = _blocking(target, rel)
         if blocker is not None:
             what = "a directory" if blocker == rel else f"in the way of {rel}"
@@ -260,28 +338,32 @@ def find_conflicts(target: Path, planned: dict[str, bool], force: bool) -> list[
 
 
 def planned_writes(
-    source: Path, target: Path, files: list[str], version: str
+    source: Path, target: Path, files: list[str], version: str, docs_dir: str
 ) -> dict[str, bool]:
     """Every path the install writes, mapped to whether it differs from the target."""
-    planned = {
-        rel: not (_is_file_or_link(target / rel) and _same(source / rel, target / rel))
-        for rel in files
-    }
+    planned = {}
+    for rel in files:
+        dest_rel = _installed_path(rel, docs_dir)
+        dest = target / dest_rel
+        planned[dest_rel] = not (
+            _is_file_or_link(dest) and _same(source / rel, dest, docs_dir)
+        )
     version_path = target / VERSION_FILE
     planned[VERSION_FILE] = not (
         not version_path.is_symlink()
         and version_path.is_file()
-        and version_path.read_bytes() == (version + "\n").encode("utf-8")
+        and version_path.read_bytes()
+        == _version_text(version, docs_dir).encode("utf-8")
     )
     # Same test write_baseline_if_missing makes: a dangling link counts as missing.
     if not (target / BASELINE).exists():
         planned[BASELINE] = True
-    if _gitignore_needs_block(target):
+    if _gitignore_needs_block(target, docs_dir):
         planned[GITIGNORE] = True
     return planned
 
 
-def _gitignore_needs_block(target: Path) -> bool:
+def _gitignore_needs_block(target: Path, docs_dir: str) -> bool:
     """Whether the install appends the rs-harness block to .gitignore."""
     path = target / GITIGNORE
     if not path.is_file():
@@ -294,7 +376,7 @@ def _gitignore_needs_block(target: Path) -> bool:
             f"nothing was written: {GITIGNORE} is not UTF-8 ({exc.reason}), "
             "so the rs-harness block cannot be appended to it"
         ) from None
-    return GITIGNORE_MARKER not in text.splitlines()
+    return _gitignore_block(docs_dir)[0] not in text.splitlines()
 
 
 def _is_file_or_link(path: Path) -> bool:
@@ -307,20 +389,24 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
-def copy_files(source: Path, target: Path, files: list[str]) -> list[str]:
+def copy_files(
+    source: Path, target: Path, files: list[str], docs_dir: str
+) -> list[str]:
     """Write every file that is missing or differs; return the paths written."""
     written = []
     for rel in files:
-        src, dest = source / rel, target / rel
-        if _is_file_or_link(dest) and _same(src, dest):
+        dest_rel = _installed_path(rel, docs_dir)
+        src, dest = source / rel, target / dest_rel
+        if _is_file_or_link(dest) and _same(src, dest, docs_dir):
             continue
         _remove(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.is_symlink():
             dest.symlink_to(os.readlink(src))
         else:
-            shutil.copy2(src, dest)
-        written.append(rel)
+            dest.write_bytes(_rendered(src, docs_dir))
+            shutil.copymode(src, dest)
+        written.append(dest_rel)
     return written
 
 
@@ -333,6 +419,25 @@ def stale_files(target: Path, harnesses: list[str], shipped: list[str]) -> list[
 def legacy_files(target: Path) -> list[str]:
     """Pre-prefix harness names still present in the target."""
     return [rel for rel in LEGACY_PATHS if os.path.lexists(target / rel)]
+
+
+def artifacts_left_behind(target: Path, docs_dir: str) -> list[str]:
+    """Directories under docs_dir that still hold documents or the template."""
+    dirs = [target / docs_dir / name for name in ARTIFACT_DIRS]
+    return [
+        path.relative_to(target).as_posix()
+        for path in dirs
+        if path.is_dir() and any(path.iterdir())
+    ]
+
+
+def harnesses_left_behind(target: Path, harnesses: list[str]) -> list[str]:
+    """Harnesses the target has installed that are not among these."""
+    return [
+        name
+        for name, dirs in HARNESSES.items()
+        if name not in harnesses and _entries(target, dirs)
+    ]
 
 
 def harness_version(source: Path) -> str:
@@ -363,37 +468,83 @@ def write_baseline_if_missing(target: Path) -> bool:
     return True
 
 
-def append_gitignore_block(target: Path) -> bool:
+def append_gitignore_block(target: Path, docs_dir: str) -> bool:
     path = target / GITIGNORE
     text = path.read_text(encoding="utf-8") if path.exists() else ""
-    if GITIGNORE_MARKER in text.splitlines():
+    block = _gitignore_block(docs_dir)
+    if block[0] in text.splitlines():
         return False
     if text and not text.endswith("\n"):
         text += "\n"
     if text:
         text += "\n"
-    path.write_text(text + "\n".join(GITIGNORE_BLOCK) + "\n", encoding="utf-8")
+    path.write_text(text + "\n".join(block) + "\n", encoding="utf-8")
     return True
 
 
-def install(source: Path, target: Path, harnesses: list[str], force: bool) -> int:
+def install(
+    source: Path,
+    target: Path,
+    harnesses: list[str],
+    force: bool,
+    docs_dir: str | None = None,
+) -> int:
+    """Install into target; docs_dir None keeps the directory recorded there."""
     check_target(target, force)
+    replaces_invalid = False
+    try:
+        previous = recorded_docs_dir(target)
+    except InstallRefused:
+        if docs_dir is None:
+            raise
+        previous, replaces_invalid = None, True
+    docs_dir = docs_dir or previous or DEFAULT_DOCS_DIR
     files = harness_files(source, harnesses)
     version = harness_version(source)
     conflicts = find_conflicts(
-        target, planned_writes(source, target, files, version), force
+        target, planned_writes(source, target, files, version, docs_dir), force
     )
     if conflicts:
         raise InstallRefused("nothing was written:\n  " + "\n  ".join(conflicts))
-    written = copy_files(source, target, files)
-    (target / VERSION_FILE).write_text(version + "\n", encoding="utf-8")
+    written = copy_files(source, target, files, docs_dir)
+    (target / VERSION_FILE).write_text(
+        _version_text(version, docs_dir), encoding="utf-8"
+    )
     print(f"rs-harness {version}: {len(written)} of {len(files)} files written")
     for rel in written:
         print(f"  wrote {rel}")
     if write_baseline_if_missing(target):
         print(f"  wrote {BASELINE} (first install: current findings recorded)")
-    if append_gitignore_block(target):
+    if append_gitignore_block(target, docs_dir):
         print("  appended the rs-harness block to .gitignore")
+    if docs_dir != DEFAULT_DOCS_DIR:
+        print(f"  brainstorms, plans and run logs go to {docs_dir}/")
+    if previous not in (None, docs_dir):
+        for rel in artifacts_left_behind(target, previous):
+            print(f"warning: the docs directory changed, move or remove by hand: {rel}")
+        left = harnesses_left_behind(target, harnesses)
+        if left:
+            print(
+                f"warning: {', '.join(left)} files still use {previous}/; "
+                f"to update them: rerun with --only {','.join(left)}"
+            )
+    if replaces_invalid:
+        print(
+            f"warning: replaced an invalid docs-dir in {VERSION_FILE}; documents may "
+            "remain in the directory used before"
+        )
+        left = harnesses_left_behind(target, harnesses)
+        if left:
+            print(
+                f"warning: {', '.join(left)} files may still use another directory; "
+                f"to update them: rerun with --only {','.join(left)}"
+            )
+    template = _installed_path(LOG_TEMPLATE, docs_dir)
+    if _git(target, "check-ignore", "-q", template).returncode == 0:
+        print(
+            f"warning: git ignores {template}, so a fresh clone would lack it; "
+            f"to track it: git add -f {template}"
+        )
     for rel in stale_files(target, harnesses, files):
         print(f"warning: no longer shipped, remove by hand: {rel}")
     for rel in legacy_files(target):
@@ -411,6 +562,13 @@ def _harness_list(value: str) -> list[str]:
     return names
 
 
+def _docs_dir_option(value: str) -> str:
+    try:
+        return parse_docs_dir(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("target", type=Path, help="the project to install into")
@@ -419,6 +577,12 @@ def main(argv: list[str] | None = None) -> int:
         type=_harness_list,
         default=list(HARNESSES),
         help="comma-separated harnesses (default: all four)",
+    )
+    parser.add_argument(
+        "--docs-dir",
+        type=_docs_dir_option,
+        help="directory, relative to the target, for generated brainstorms, plans "
+        "and run logs (default: the one of the last install, or docs)",
     )
     parser.add_argument(
         "--force",
@@ -432,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
         print("error: the target is the harness repository itself", file=sys.stderr)
         return 2
     try:
-        return install(ROOT, target, args.only, args.force)
+        return install(ROOT, target, args.only, args.force, args.docs_dir)
     except InstallRefused as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
