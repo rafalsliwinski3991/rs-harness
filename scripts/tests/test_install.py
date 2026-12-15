@@ -15,6 +15,11 @@ ARTIFACT_PATHS = (
     "Follow `docs/harness_logs/TEMPLATE.md`; leave out `docs/`.\n"
     "Not generated: docs/guide/x.md mydocs/plans/x.md docs/plans_old/x.md\n"
 )
+LINKED_HARNESSES = pytest.mark.parametrize(
+    ("harness", "skills"),
+    [("opencode", ".opencode/skills"), ("antigravity", ".agents/skills")],
+    ids=["OpenCode", "Antigravity"],
+)
 
 
 def _git(cwd: Path, *args: str) -> None:
@@ -37,16 +42,18 @@ def _commit_all(repo: Path) -> None:
     _git(repo, "commit", "-q", "-m", "c")
 
 
-def _install_linked_skill(target: Path) -> None:
-    """An OpenCode skill as earlier versions installed it: a link to Claude's."""
+def _install_linked_skill(target: Path, skills: str = ".opencode/skills") -> None:
+    """A skill as earlier versions installed it: a link to Claude's."""
     _write(target, ".claude/skills/rs-skill/SKILL.md", "old skill\n")
-    link = target / ".opencode/skills/rs-skill"
+    link = target / skills / "rs-skill"
     link.parent.mkdir(parents=True)
     link.symlink_to("../../.claude/skills/rs-skill")
     _commit_all(target)
 
 
-def _answer(monkeypatch, *answers: str) -> list[str]:
+def _answer(
+    monkeypatch, *answers: str, ended_by: type[BaseException] = EOFError
+) -> list[str]:
     """Run as if in a terminal, typing these answers; returns the prompts shown."""
     remaining = list(answers)
     prompts: list[str] = []
@@ -54,7 +61,7 @@ def _answer(monkeypatch, *answers: str) -> list[str]:
     def fake_input(prompt: str = "") -> str:
         prompts.append(prompt)
         if not remaining:
-            raise EOFError
+            raise ended_by
         return remaining.pop(0)
 
     monkeypatch.setattr(install, "_is_interactive", lambda: True)
@@ -77,8 +84,9 @@ def source(tmp_path: Path) -> Path:
         "CLAUDE.md": "# Harness development\n",
     }.items():
         _write(root, rel, text)
-    (root / ".opencode/skills").mkdir(parents=True)
-    (root / ".opencode/skills/rs-skill").symlink_to("../../.claude/skills/rs-skill")
+    for skills in install.LINKED_SKILL_DIRS:
+        (root / skills).mkdir(parents=True)
+        (root / skills / "rs-skill").symlink_to("../../.claude/skills/rs-skill")
     shutil.copy(REAL_CHECK_CONVENTIONS, root / "scripts/check_conventions.py")
     _git(root, "init", "-q")
     _commit_all(root)
@@ -174,7 +182,7 @@ def test_the_projects_own_instructions_are_never_written(source: Path, target: P
     assert (target / "CLAUDE.md").read_text() == PROJECT_INSTRUCTIONS
 
 
-@pytest.mark.parametrize("harness", ["opencode", "copilot"])
+@pytest.mark.parametrize("harness", ["opencode", "copilot", "antigravity"])
 def test_an_agent_other_than_claude_gets_no_claude_folder(
     source: Path, target: Path, harness: str
 ):
@@ -190,13 +198,16 @@ def test_an_agent_other_than_claude_gets_no_claude_folder(
     assert not (target / ".claude").exists()
 
 
-def test_a_linked_skill_is_installed_as_a_real_copy(source: Path, target: Path):
+@LINKED_HARNESSES
+def test_a_linked_skill_is_installed_as_a_real_copy(
+    source: Path, target: Path, harness: str, skills: str
+):
     """A link into .claude/skills would break without Claude's files."""
     # Arrange
-    skill = target / ".opencode/skills/rs-skill"
+    skill = target / skills / "rs-skill"
 
     # Act
-    install.install(source, target, ["opencode"], force=False)
+    install.install(source, target, [harness], force=False)
 
     # Assert
     assert not skill.is_symlink()
@@ -204,18 +215,19 @@ def test_a_linked_skill_is_installed_as_a_real_copy(source: Path, target: Path):
     assert (skill / "SKILL.md").read_text() == "shared skill\n"
 
 
+@LINKED_HARNESSES
 def test_an_update_replaces_an_earlier_skill_link_and_keeps_its_target(
-    source: Path, target: Path
+    source: Path, target: Path, harness: str, skills: str
 ):
-    """Writing through the old link would change Claude's copy, not OpenCode's."""
+    """Writing through the old link would change Claude's copy, not this agent's."""
     # Arrange
-    _install_linked_skill(target)
+    _install_linked_skill(target, skills)
 
     # Act
-    install.install(source, target, ["opencode"], force=False)
+    install.install(source, target, [harness], force=False)
 
     # Assert
-    skill = target / ".opencode/skills/rs-skill"
+    skill = target / skills / "rs-skill"
     assert not skill.is_symlink()
     assert (skill / "SKILL.md").read_text() == "shared skill\n"
     assert (target / ".claude/skills/rs-skill/SKILL.md").read_text() == "old skill\n"
@@ -268,16 +280,33 @@ def test_a_docs_dir_inside_an_earlier_skill_link_is_refused(source: Path, target
 
 
 @pytest.mark.parametrize(
-    ("harnesses", "listed"),
-    [(["opencode"], True), (["copilot"], False), (["claude"], False)],
-    ids=["last link replaced", "OpenCode still links to it", "Claude uses it"],
+    ("skills", "harnesses", "listed"),
+    [
+        (".opencode/skills", ["opencode"], True),
+        (".agents/skills", ["antigravity"], True),
+        (".opencode/skills", ["copilot"], False),
+        (".agents/skills", ["copilot"], False),
+        (".opencode/skills", ["claude"], False),
+    ],
+    ids=[
+        "last OpenCode link replaced",
+        "last Antigravity link replaced",
+        "OpenCode still links to it",
+        "Antigravity still links to it",
+        "Claude uses it",
+    ],
 )
 def test_claude_skills_are_listed_for_removal_only_once_nothing_uses_them(
-    source: Path, target: Path, capsys, harnesses: list[str], listed: bool
+    source: Path,
+    target: Path,
+    capsys,
+    skills: str,
+    harnesses: list[str],
+    listed: bool,
 ):
     """Earlier versions wrote them for every agent; removing them too soon breaks one."""
     # Arrange
-    _install_linked_skill(target)
+    _install_linked_skill(target, skills)
 
     # Act
     install.install(source, target, harnesses, force=False)
@@ -633,8 +662,9 @@ def test_an_untracked_file_in_the_harness_checkout_is_not_shipped(
     install.install(source, target, ALL_HARNESSES, force=False)
 
     # Assert
-    assert (target / ".claude/skills/rs-skill/SKILL.md").exists()
-    assert not (target / ".claude/skills/rs-skill/scratch.md").exists()
+    for skills in (".claude/skills", *install.LINKED_SKILL_DIRS):
+        assert (target / skills / "rs-skill/SKILL.md").exists()
+        assert not (target / skills / "rs-skill/scratch.md").exists()
 
 
 def test_a_broken_link_in_the_harness_checkout_is_refused_before_any_write(
@@ -1004,7 +1034,7 @@ def test_enter_on_a_first_install_takes_all_agents_and_docs(
     install.main([str(target)])
 
     # Assert
-    assert install.installed_harnesses(target) == ["claude", "opencode", "copilot"]
+    assert install.installed_harnesses(target) == ALL_HARNESSES
     assert install.recorded_docs_dir(target) == "docs"
 
 
@@ -1045,7 +1075,7 @@ def test_nothing_is_asked_outside_a_terminal(source: Path, target: Path, monkeyp
     # Assert
     assert code == 0
     assert prompts == []
-    assert install.installed_harnesses(target) == ["claude", "opencode", "copilot"]
+    assert install.installed_harnesses(target) == ALL_HARNESSES
 
 
 def test_an_invalid_answer_is_asked_again(
@@ -1067,13 +1097,14 @@ def test_an_invalid_answer_is_asked_again(
     assert install.recorded_docs_dir(target) == "notes"
 
 
-def test_ending_the_input_cancels_before_any_write(
-    source: Path, target: Path, monkeypatch, capsys
+@pytest.mark.parametrize("key", [EOFError, KeyboardInterrupt], ids=["Ctrl-D", "Ctrl-C"])
+def test_leaving_a_question_cancels_before_any_write(
+    source: Path, target: Path, monkeypatch, capsys, key: type[BaseException]
 ):
-    """Ctrl-D halfway through the questions is a way out, not half an install."""
+    """Either key halfway through is a way out, not half an install."""
     # Arrange
     monkeypatch.setattr(install, "ROOT", source)
-    _answer(monkeypatch, "all")
+    _answer(monkeypatch, "all", ended_by=key)
 
     # Act
     code = install.main([str(target)])
@@ -1119,6 +1150,26 @@ def test_an_invalid_recorded_docs_dir_is_replaced_by_the_answer(
     assert install.recorded_docs_dir(target) == "tmp/docs"
 
 
+def test_enter_replaces_an_invalid_recorded_docs_dir_with_the_default(
+    source: Path, target: Path, monkeypatch, capsys
+):
+    """An invalid directory cannot be offered as the one to keep."""
+    # Arrange
+    monkeypatch.setattr(install, "ROOT", source)
+    _write(target, install.VERSION_FILE, "v1\ndocs-dir: ../outside\n")
+    _commit_all(target)
+    prompts = _answer(monkeypatch, "claude", "")
+
+    # Act
+    code = install.main([str(target)])
+
+    # Assert
+    assert code == 0
+    assert "[docs]" in prompts[1]
+    assert "is invalid; choose one" in capsys.readouterr().out
+    assert install.recorded_docs_dir(target) == "docs"
+
+
 @pytest.mark.parametrize(
     ("answer", "chosen"),
     [
@@ -1140,3 +1191,14 @@ def test_agents_can_be_chosen_by_number_or_name(answer: str, chosen: list[str]):
 
     # Assert
     assert parsed == chosen
+
+
+@pytest.mark.parametrize("answer", ["0", "5", "-1", "all,1", ","])
+def test_an_answer_outside_the_menu_is_rejected(answer: str):
+    """A number off by one must not pick the wrong agent, or none."""
+    # Arrange
+    expected = f"got {answer!r}"
+
+    # Act + Assert
+    with pytest.raises(ValueError, match=expected):
+        install.parse_harness_choice(answer)
