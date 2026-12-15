@@ -15,10 +15,21 @@ review, feedback, and pull-request workflows.
    python3 scripts/install.py ../my-project --docs-dir tmp/docs
    ```
 
+   In a terminal the installer asks which coding agents to install for (one,
+   several or all) and where generated docs go. Enter keeps what the project
+   already has, or all agents and `docs` on a first install. Each option below
+   answers its question in advance; with both, or outside a terminal (CI, a
+   pipe), nothing is asked.
+
    `--only` takes any of `claude`, `opencode`, `copilot`, `antigravity`
-   (default: all four). Shared skills in `.claude/skills/`,
-   `scripts/log_metrics.py`, `scripts/check_conventions.py` and the run-log
-   template `docs/harness_logs/TEMPLATE.md` are always installed.
+   (default without a terminal: all four). Each agent gets its own files, shared
+   skills included, and needs no other agent's folder: a Copilot-only install
+   writes nothing under `.claude/`. `scripts/log_metrics.py`,
+   `scripts/check_conventions.py` and the run-log template
+   `docs/harness_logs/TEMPLATE.md` are always installed. Earlier versions linked
+   the OpenCode and Antigravity skills to `.claude/skills/`; an update replaces
+   those links with real copies, and lists `.claude/skills/` folders that no
+   installed agent uses any more for you to remove.
 
    `--docs-dir` sets where the workflows save brainstorms, plans and run logs,
    and where the run-log template goes (default: `docs`). It is a path inside
