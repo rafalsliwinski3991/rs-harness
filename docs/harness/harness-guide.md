@@ -18,6 +18,7 @@ ports are in `.opencode/command/`; Copilot VS Code prompts are in
 | `rs-implement-from-brainstorm-in-loop` | Implement against an agreed definition of done |
 | `rs-prototype-from-brainstorm-in-loop` | Build a throwaway prototype to answer a question |
 | `rs-code-review`, `rs-address-feedback` | Review PRs and address review threads |
+| `rs-interactive-code-review` | Review a PR or stack as a conversation, posting comments at the end |
 | `rs-gh-stack-merge` | Merge an explicitly approved PR stack |
 | `rs-explain-plan`, `rs-guidebook` | Produce local explanatory pages |
 | `rs-improve-codebase` | Find architecture or structure improvements |
